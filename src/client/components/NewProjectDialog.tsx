@@ -237,7 +237,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       let c = priorJob;
       if (!c) {
         setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled Lecture");
+        c = await createLecture(name.trim() || "Untitled Lecture", extractDeck ? "extract" : "upload");
         setCreated(c);
       }
 
@@ -254,7 +254,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         setDeckProgress(0);
         setVideoProgress(0);
         setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled Lecture");
+        c = await createLecture(name.trim() || "Untitled Lecture", extractDeck ? "extract" : "upload");
         setCreated(c);
         setPhase("uploading");
         await uploadFiles(c);
@@ -303,7 +303,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       setPhase("starting");
       // A deck left over from an earlier, failed attempt on this same job
       // is ignored in extract mode — the server builds its own.
-      await startLecture(created.id, roi, source);
+      await startLecture(created.id, roi, source, { video, deck });
       openStarted(created.id);
     } catch (e: unknown) {
       const status = e instanceof ApiError ? e.status : 0;
@@ -449,7 +449,8 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
                       <FileText />
                       Choose another deck…
                     </Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={dropDeckAndExtract}>
+                    {/* h-auto and whitespace-normal: on a phone the line wraps inside the red box (R7) */}
+                    <Button type="button" size="sm" variant="ghost" className="h-auto whitespace-normal py-1.5 text-left" onClick={dropDeckAndExtract}>
                       <Sparkles />
                       Remove deck and use the recording instead
                     </Button>

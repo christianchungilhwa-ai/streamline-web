@@ -13,6 +13,7 @@
  * All helpers below throw `ApiError` on non-2xx responses.
  */
 
+import { createBody, startBody } from "./bodies";
 import type { ROIRegion, SlideSource } from "./types";
 
 export class ApiError extends Error {
@@ -134,22 +135,23 @@ export function getLecture(id: string) {
   return request<LectureDetail>(`/api/streamline/lectures/${id}`);
 }
 
-export function createLecture(name: string) {
+export function createLecture(name: string, slideSource: SlideSource = "upload") {
   return request<CreateLectureResponse>("/api/streamline/lectures", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(createBody(name, slideSource)),
   });
 }
 
 /** Start (or restart) processing. `slideSource`: "upload" when a deck was
  *  uploaded, "extract" to have the server build the deck from the
- *  recording. Omitted (e.g. the viewer's Retry), the server keeps the
- *  mode the job was first started with. */
-export function startLecture(id: string, roi?: ROIRegion, slideSource?: SlideSource) {
-  const body = { ...(roi ? { roi } : {}), ...(slideSource ? { slideSource } : {}) };
+ *  recording. `files`: the chosen video and deck, whose own names Claraity
+ *  keeps for ClearCloud. Omitted (e.g. the viewer's Retry), the server
+ *  keeps the mode and the names it has. */
+export function startLecture(id: string, roi?: ROIRegion, slideSource?: SlideSource, files?: { video?: File | null; deck?: File | null }) {
+  const body = startBody(roi, slideSource, files);
   return request<{ jobId: string; executionArn?: string }>(`/api/streamline/lectures/${id}/start`, {
     method: "POST",
-    body: Object.keys(body).length ? JSON.stringify(body) : undefined,
+    body: body ? JSON.stringify(body) : undefined,
   });
 }
 
