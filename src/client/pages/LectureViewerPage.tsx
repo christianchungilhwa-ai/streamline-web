@@ -27,6 +27,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { SlideDetailView } from "@/components/SlideDetailView";
 import { StudyguidePanel } from "@/components/StudyguidePanel";
+import { deckDownloadLine, goneLine, goneOf } from "@/lib/gone";
 import { SlideOutline, firstShownAt } from "@/components/SlideOutline";
 import { ProcessingStatus } from "@/components/ProcessingStatus";
 
@@ -39,6 +40,8 @@ interface DownloadAction {
   busy: boolean;
   error: string | null;
   onClick: () => void;
+  /** While the slides are in Recently Deleted in ClearCloud: off, with this line beside it (H12). */
+  gone?: string | null;
 }
 
 /** The slide card wrapper for slideNotes[i] inside the slide list. */
@@ -119,7 +122,12 @@ export function LectureViewerPage() {
   const showStudyguide = sgMounted || view === "studyguide";
   // Built once per lecture: the viewer re-renders on every playback tick,
   // and the (usually hidden) study guide must not re-render with it.
-  const studyguideEl = useMemo(() => (id ? <StudyguidePanel lectureId={id} /> : null), [id]);
+  // The project's files in Recently Deleted in ClearCloud (Claraity says which): their copies show the line.
+  const gone = goneOf(detail ?? {});
+  const studyguideEl = useMemo(
+    () => (id ? <StudyguidePanel lectureId={id} slidesGone={gone.slidesGone} /> : null),
+    [id, gone.slidesGone],
+  );
 
   // ---- Data fetch + polling ---------------------------------------------
   useEffect(() => {
@@ -335,6 +343,7 @@ export function LectureViewerPage() {
     tooltip: extracted ? "Download the slide deck built from the recording (PDF)" : "Download the slide deck (PDF)",
     busy: deckDownloading,
     error: deckError,
+    gone: deckDownloadLine(gone),
     onClick: async () => {
       setDeckDownloading(true);
       setDeckError(null);
@@ -382,11 +391,17 @@ export function LectureViewerPage() {
           {/* Phones: full-bleed, but at most 40% of the viewport tall
               (landscape), centred, so the cards stay visible under it. */}
           <div className="relative aspect-video w-full shrink-0 overflow-hidden bg-black max-md:mx-auto max-md:w-[min(100%,calc(40svh*16/9))] md:w-[min(50%,calc(28svh*16/9))] md:rounded-lg lg:w-full lg:rounded-xl">
-            <VideoPlayer
-              videoRef={setVideoEl}
-              src={assetUrl(id, project.videoFileName ?? "video.mp4")}
-              className="absolute inset-0 h-full w-full object-contain"
-            />
+            {gone.videoGone ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-muted px-6 text-center text-xs text-muted-foreground md:text-sm">
+                {goneLine("video")}
+              </div>
+            ) : (
+              <VideoPlayer
+                videoRef={setVideoEl}
+                src={assetUrl(id, project.videoFileName ?? "video.mp4")}
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+            )}
           </div>
           <PlayerToolbar
             className="hidden md:flex"
@@ -418,6 +433,8 @@ export function LectureViewerPage() {
                 onSeekTo={onSeekTo}
                 annotationsVisible={annotationsVisible}
                 autoScroll={autoScroll && view === "slides"}
+                videoGone={gone.videoGone}
+                slidesGone={gone.slidesGone}
               />
             </div>
           ))}
@@ -497,8 +514,13 @@ function ViewerHeader({
                   {download.error}
                 </span>
               )}
+              {download.gone && (
+                <span className="max-w-[22rem] truncate text-xs text-muted-foreground" title={download.gone}>
+                  {download.gone}
+                </span>
+              )}
               <Tip label={download.tooltip}>
-                <Button variant="ghost" size="sm" onClick={download.onClick} disabled={download.busy}>
+                <Button variant="ghost" size="sm" onClick={download.onClick} disabled={download.busy || !!download.gone}>
                   {download.busy ? <Loader2 className="animate-spin" /> : <Download />}
                   {download.label}
                 </Button>
@@ -519,13 +541,13 @@ function ViewerHeader({
             {mobileControls}
           </div>
           {download && (
-            <Tip label={download.error ?? download.tooltip}>
+            <Tip label={download.gone ?? download.error ?? download.tooltip}>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={download.error ? `${download.tooltip}. ${download.error}` : download.tooltip}
+                aria-label={download.gone || download.error ? `${download.tooltip}. ${download.gone ?? download.error}` : download.tooltip}
                 onClick={download.onClick}
-                disabled={download.busy}
+                disabled={download.busy || !!download.gone}
                 className={cn(download.error && "text-destructive-text")}
               >
                 {download.busy ? <Loader2 className="animate-spin" /> : <Download />}
@@ -537,6 +559,10 @@ function ViewerHeader({
       {/* Below md a failed download is spelled out under the bar (tooltips
           don't open on touch). Part of the sticky header, so the sticky
           video moves down with it. */}
+      {/* Below md the slides' gone line sits under the bar too, in muted grey. */}
+      {tabs && download?.gone && (
+        <p className="border-b bg-card/85 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-xl md:hidden">{download.gone}</p>
+      )}
       {tabs && download?.error && (
         <p
           role="alert"

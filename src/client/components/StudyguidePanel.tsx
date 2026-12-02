@@ -67,7 +67,7 @@ const WRITING_PHASE = "Writing sections…";
  *    print-to-PDF) and an options menu for full (confirmed) or
  *    per-section regeneration.
  *  The server persists the result, so re-opening just GETs the cache. */
-export function StudyguidePanel({ lectureId }: { lectureId: string }) {
+export function StudyguidePanel({ lectureId, slidesGone = false }: { lectureId: string; slidesGone?: boolean }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [regenSection, setRegenSection] = useState<number | null>(null);
   const [regenError, setRegenError] = useState<string | null>(null);
@@ -445,6 +445,7 @@ export function StudyguidePanel({ lectureId }: { lectureId: string }) {
           markdown={resolved ? markdown : stripMarkers(markdown)}
           lectureId={lectureId}
           regeneratingTitle={regeneratingTitle}
+          slidesGone={slidesGone}
         />
       </article>
 

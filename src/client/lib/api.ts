@@ -101,6 +101,9 @@ export interface LectureDetail {
   lecture: Lecture;
   project: unknown | null; // The full project.json shape — typed in models.ts later
   projectError?: string;
+  /** The project's video or slides are in Recently Deleted in ClearCloud (slice 2; lib/gone.ts). */
+  videoGone?: boolean;
+  slidesGone?: boolean;
 }
 
 // ---- Auth ----------------------------------------------------------------

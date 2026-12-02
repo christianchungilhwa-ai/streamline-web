@@ -2,6 +2,7 @@ import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, t
 import { Video, VideoOff, ArrowDownUp, Sparkles, Play, ChevronDown, ChevronUp } from "lucide-react";
 import type { SlideNote, TranscriptWord } from "@/lib/types";
 import { assetUrl } from "@/lib/api";
+import { slideView } from "@/lib/gone";
 import { plural } from "@/lib/format";
 import { hasSpeech } from "@/lib/transcriptTokens";
 import { cn, formatTimestamp, getScrollParent, scrollWithin } from "@/lib/utils";
@@ -28,6 +29,10 @@ export interface SlideDetailViewProps {
   /** Global "Follow video" setting. The active card's transcript keeps
    *  the spoken word in view only while this is on. */
   autoScroll: boolean;
+  /** The project's video / slides are in Recently Deleted in ClearCloud:
+   *  a frame, or the annotated image and the PDF page, show the line. */
+  videoGone?: boolean;
+  slidesGone?: boolean;
 }
 
 /** Transcripts longer than this are clamped until the card has been active. */
@@ -66,6 +71,8 @@ export const SlideDetailView = memo(function SlideDetailView({
   onSeekTo,
   annotationsVisible,
   autoScroll,
+  videoGone = false,
+  slidesGone = false,
 }: SlideDetailViewProps) {
   const id = useId();
   const headingId = `${id}-title`;
@@ -90,9 +97,10 @@ export const SlideDetailView = memo(function SlideDetailView({
     (!pdfPageCount || note.pdfPageIndex < pdfPageCount)
       ? note.pdfPageIndex
       : null;
-  const useAnnotated = annOn && !!note.editedSlideKey;
-  const useVideoFrame = !useAnnotated && pdfIndex === null && !!note.videoFrameKey;
-  const usePdfPage = !useAnnotated && pdfIndex !== null;
+  const shown = slideView({ annotated: annOn && !!note.editedSlideKey, pdfIndex, videoFrameKey: note.videoFrameKey }, { videoGone, slidesGone });
+  const useAnnotated = shown.picture === "annotated";
+  const useVideoFrame = shown.picture === "frame";
+  const usePdfPage = shown.picture === "pdf";
 
   // Where the slide is first shown in the recording; clicking the slide
   // (or the time chip) jumps the video there. null for slides never presented.
@@ -222,7 +230,7 @@ export const SlideDetailView = memo(function SlideDetailView({
       <div className="grid gap-5 @2xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div className="relative min-w-0 self-start lg:@2xl:sticky lg:@2xl:top-4">
           <SeekOnClick at={firstShown} label={`Play the video from slide ${n}`} onSeekTo={onSeekTo}>
-            {useAnnotated && note.editedSlideKey && (
+            {!shown.line && useAnnotated && note.editedSlideKey && (
               <img
                 src={assetUrl(lectureId, note.editedSlideKey)}
                 alt={`Slide ${n} (annotated)`}
@@ -230,10 +238,10 @@ export const SlideDetailView = memo(function SlideDetailView({
                 crossOrigin="use-credentials"
               />
             )}
-            {usePdfPage && pdfIndex !== null && (
+            {!shown.line && usePdfPage && pdfIndex !== null && (
               <PDFPageView pdfUrl={assetUrl(lectureId, "slides.pdf")} pageNumber={pdfIndex + 1} />
             )}
-            {useVideoFrame && note.videoFrameKey && (
+            {!shown.line && useVideoFrame && note.videoFrameKey && (
               <img
                 src={assetUrl(lectureId, note.videoFrameKey)}
                 alt={`Slide ${n} (captured from the video)`}
@@ -244,6 +252,11 @@ export const SlideDetailView = memo(function SlideDetailView({
             {!useAnnotated && !usePdfPage && !useVideoFrame && (
               <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed bg-muted text-xs text-muted-foreground">
                 No slide image
+              </div>
+            )}
+            {shown.line && (
+              <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed bg-muted px-4 text-center text-xs text-muted-foreground">
+                {shown.line}
               </div>
             )}
           </SeekOnClick>

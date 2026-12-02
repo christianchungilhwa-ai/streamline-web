@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sgAssetUrl } from "@/lib/studyguideApi";
+import { goneLine, sgPictureGone } from "@/lib/gone";
 import { DrawioDiagram } from "./DrawioDiagram";
 import { SgPairTabs } from "./SgPairTabs";
 
@@ -20,19 +21,26 @@ import { SgPairTabs } from "./SgPairTabs";
  *   - while a per-section regenerate is in flight, the matching H2
  *     gets an inline spinner.
  */
+/** urlTransform's mark for a slide picture whose slides are gone: the img renderer shows the line instead. */
+const GONE_SRC = "#slides-gone";
+
 export function SgMarkdown({
   markdown,
   lectureId,
   regeneratingTitle,
+  slidesGone = false,
 }: {
   markdown: string;
   lectureId: string;
+  /** The project's slides are in Recently Deleted in ClearCloud: the guide's slide pictures show the line. */
+  slidesGone?: boolean;
   /** Blueprint title of the section currently being regenerated —
    *  its `##` heading shows an in-progress spinner. */
   regeneratingTitle?: string | null;
 }) {
   const urlTransform = (url: string): string | null => {
     if (url.startsWith("studyguide_images/")) {
+      if (sgPictureGone(url, { videoGone: false, slidesGone })) return GONE_SRC;
       return sgAssetUrl(lectureId, url.slice("studyguide_images/".length));
     }
     return defaultUrlTransform(url) || null;
@@ -50,7 +58,7 @@ export function SgMarkdown({
         return (
           <SgPairTabs
             data={fenceText(children)}
-            renderMarkdown={(md) => <SgMarkdown markdown={md} lectureId={lectureId} />}
+            renderMarkdown={(md) => <SgMarkdown markdown={md} lectureId={lectureId} slidesGone={slidesGone} />}
           />
         );
       }
@@ -86,6 +94,14 @@ export function SgMarkdown({
       );
     },
     img({ node, ...props }) {
+      // A span, not a div: a markdown picture sits inside a paragraph.
+      if (props.src === GONE_SRC) {
+        return (
+          <span className="my-3 flex aspect-video items-center justify-center rounded-lg border border-dashed bg-muted px-4 text-center text-xs text-muted-foreground">
+            {goneLine("slides")}
+          </span>
+        );
+      }
       return <img loading="lazy" {...props} />;
     },
     // Wide tables scroll inside their own box instead of pushing the
