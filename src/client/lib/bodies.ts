@@ -1,5 +1,5 @@
 // What the New project dialog sends to Claraity's create and Start (slice 2): plain functions, tested with
-// `node --test test/`.
+// `node --test 'test/**/*.test.ts'`.
 import type { ROIRegion, SlideSource } from "./types";
 
 /** Create's body: the name, and the deck choice. */
