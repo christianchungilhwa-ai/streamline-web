@@ -63,8 +63,40 @@ test("a fallback guide's old words are shown as today's: its section's name, and
   assert.equal(fallbackGuideWords(planned), planned);
 });
 
+// AF1: before Claraity's migration 62 an unnamed project was stored on the lecture server as "Untitled Lecture", so its
+// guide was titled with it. AF3: a picture the lecture server couldn't make was said with its reason. Saved guides keep
+// both; only those exact lines are read in today's words, never a student's own text.
+test("a saved guide's old title and failure lines read as today's, and nothing else does (AF1, AF3)", () => {
+  assert.equal(fallbackGuideWords("# Untitled Lecture — Study Guide\n\nWords."), "# Untitled project — Study Guide\n\nWords.");
+  const failures = [
+    "> ⚠️ Slide 4 unavailable — slide not in project (LLM referenced an index that doesn't exist)",
+    "> ⚠️ Slide 12 unavailable — video-frame copy failed: [Errno 2] No such file or directory: '/data/jobs/x/frame.png'",
+    "> 🎨 Illustration unavailable (image generation not configured): a cell membrane",
+    "> ⚠️ Illustration unavailable: fal 500: boom",
+  ].join("\n\n");
+  assert.equal(
+    fallbackGuideWords(failures),
+    ["> This slide's picture isn't available.", "> This slide's picture isn't available.", "> This illustration isn't available.", "> This illustration isn't available."].join("\n\n"),
+  );
+  for (const own of [
+    "# Untitled Lecture — Study Guide notes",
+    "## Untitled Lecture — Study Guide",
+    "Slide 4 unavailable — I missed it",
+    "> Slide 4 unavailable — I missed it",
+    "> ⚠️ Slide unavailable — no number",
+    "The ⚠️ Illustration unavailable: line, quoted",
+  ]) assert.equal(fallbackGuideWords(own), own);
+});
+
 test("the study guide panel reads the shown guide and its section names through fallbackGuideWords (AE1)", () => {
   const src = fs.readFileSync(new URL("../src/client/components/StudyguidePanel.tsx", import.meta.url), "utf8");
   assert.match(src, /const shown = displayMarkdown\(sg\);[\s\S]{0,80}const markdown = fallbackGuideWords\(shown\.markdown\);/);
   assert.match(src, /blueprintSections\(sg\.meta\)\.map\(\(s\) => \(\{ \.\.\.s, title: fallbackGuideWords\(s\.title\) \}\)\)/);
+  // AF5: the page and the download take that markdown, and nothing reads the shown guide around it.
+  assert.match(src, /downloadMarkdownFile\(markdown\)/);
+  assert.match(src, /markdown=\{resolved \? markdown : stripMarkers\(markdown\)\}/);
+  assert.equal(src.match(/shown\.markdown/g)?.length, 1);
+  // AF3: a pair block's two tabs, whose markdown sits in the block's JSON, are read through it too.
+  const md = fs.readFileSync(new URL("../src/client/components/SgMarkdown.tsx", import.meta.url), "utf8");
+  assert.match(md, /renderMarkdown=\{\(md\) => <SgMarkdown markdown=\{fallbackGuideWords\(md\)\}/);
 });
