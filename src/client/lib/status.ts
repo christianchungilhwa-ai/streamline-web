@@ -71,12 +71,16 @@ export function failureLine(error: string | null | undefined, errorKind: string 
   return errorKind === "slides" ? error : "Something went wrong while processing this Streamline project. Try again.";
 }
 
-/** A study guide stream's error as a person reads it (AC5): the server's message only when it is already a sentence
- *  and names no exception ("ValueError: …"), else a plain line. */
-export function studyguideErrorLine(message: string | undefined): string {
-  const msg = (message ?? "").trim();
-  if (msg.length <= 200 && /^[A-Z].*[.!?]$/.test(msg) && !/^\w+(Error|Exception|Exit)\b:/.test(msg)) return msg;
+/** A study guide stream's error as a person reads it: always the plain line, as failureLine does (AC5, AD1). The
+ *  lecture server's words carry exception names and job ids; the message is kept for the call site's shape. */
+export function studyguideErrorLine(_message: string | undefined): string {
   return "Something went wrong while writing the study guide. Please try again.";
+}
+
+/** The Regenerate menu's single sections: only when there are two or more, since a one-section guide's only section is
+ *  the whole guide ("Regenerate entire guide…" covers it; AD2). */
+export function sectionsToRegenerate<T>(sections: T[]): T[] {
+  return sections.length > 1 ? sections : [];
 }
 
 export function stepLabel(step: string | undefined | null): string {

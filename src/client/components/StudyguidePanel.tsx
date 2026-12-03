@@ -10,7 +10,7 @@ import {
 } from "@/lib/studyguideApi";
 import { friendlyError } from "@/lib/errors";
 import { formatDate, formatDateFull, plural } from "@/lib/format";
-import { humanize, studyguideErrorLine } from "@/lib/status";
+import { humanize, sectionsToRegenerate, studyguideErrorLine } from "@/lib/status";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -402,14 +402,14 @@ export function StudyguidePanel({ lectureId, slidesGone = false }: { lectureId: 
               <RefreshCw />
               Regenerate entire guide…
             </DropdownMenuItem>
-            {sections.length > 0 && (
+            {sectionsToRegenerate(sections).length > 0 && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <RefreshCw />
                   Regenerate one section
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent>
-                  {sections.map((s) => (
+                  {sectionsToRegenerate(sections).map((s) => (
                     <DropdownMenuItem
                       key={s.sectionIndex}
                       onSelect={() => regenerateSection(s.sectionIndex)}

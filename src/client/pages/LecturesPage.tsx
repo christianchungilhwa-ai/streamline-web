@@ -845,7 +845,7 @@ function DeleteLectureDialog({
       <DialogContent className="max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Delete project?</DialogTitle>
-          <DialogDescription>
+          <DialogDescription role="status">
             {line}
           </DialogDescription>
         </DialogHeader>

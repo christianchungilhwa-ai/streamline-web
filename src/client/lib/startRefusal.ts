@@ -14,9 +14,10 @@ export function uploadFailedLine(kind: "video" | "pdf"): string {
  *  or `opts.upload`); Claraity's create and Start answers as written when they are a 400 or 409 (its worded refusals
  *  and the lecture server's deck refusals); everything else through `friendly` (lib/errors.ts friendlyError). */
 export function dialogMessage(e: unknown, friendly: (e: unknown) => string, opts: { upload?: "video" | "pdf" } = {}): string {
-  const kind = opts.upload ?? (e as { uploadKind?: unknown } | null)?.uploadKind;
-  if (kind === "video" || kind === "pdf") return uploadFailedLine(kind);
   const status = (e as { status?: unknown } | null)?.status;
+  const kind = opts.upload ?? (e as { uploadKind?: unknown } | null)?.uploadKind;
+  // No connection (0) and too large (413) keep friendlyError's own lines, which say what happened (AD3).
+  if ((kind === "video" || kind === "pdf") && status !== 0 && status !== 413) return uploadFailedLine(kind);
   return e instanceof Error && typeof status === "number" && shownAsWritten(status) ? e.message : friendly(e);
 }
 
