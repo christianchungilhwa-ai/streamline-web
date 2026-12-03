@@ -3,7 +3,8 @@
 // names or paths. Run with `node --test 'test/**/*.test.ts'`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureLine, sectionsToRegenerate, studyguideErrorLine } from "../src/client/lib/status.ts";
+import fs from "node:fs";
+import { failureLine, fallbackGuideWords, sectionsToRegenerate, studyguideErrorLine } from "../src/client/lib/status.ts";
 
 const PLAIN = "Something went wrong while processing this Streamline project. Try again.";
 
@@ -45,4 +46,25 @@ test("the Regenerate menu offers single sections only when there are two or more
   assert.deepEqual(sectionsToRegenerate(one), []);
   assert.deepEqual(sectionsToRegenerate([]), []);
   assert.equal(sectionsToRegenerate(two), two);
+});
+
+// AE1: a guide whose planner failed was saved with the lecture server's own words for how it was made: its one section
+// "Full Lecture", and "> Single-section monolith." quoted under its title. Saved guides keep them, so the page reads
+// them in today's words (2s names the section "Whole recording" and quotes nothing).
+test("a fallback guide's old words are shown as today's: its section's name, and no note on how it was made (AE1)", () => {
+  assert.equal(fallbackGuideWords("Full Lecture"), "Whole recording");
+  for (const title of ["Membranes", "Full Lecture notes", "Whole recording"]) assert.equal(fallbackGuideWords(title), title);
+  const old = "# Week 5 — Study Guide\n\n> Single-section monolith.\n\n## Glycolysis\n\nWords.";
+  assert.equal(fallbackGuideWords(old), "# Week 5 — Study Guide\n\n## Glycolysis\n\nWords.");
+  const regenerated = "# Week 5 — Study Guide\n\n> Single-section monolith.\n\n## Full Lecture\n\nWords.";
+  assert.equal(fallbackGuideWords(regenerated), "# Week 5 — Study Guide\n\n## Whole recording\n\nWords.");
+  // A planned guide's own arc stays quoted.
+  const planned = "# Week 5 — Study Guide\n\n> Glucose to pyruvate.\n\n## Glycolysis\n\nWords.";
+  assert.equal(fallbackGuideWords(planned), planned);
+});
+
+test("the study guide panel reads the shown guide and its section names through fallbackGuideWords (AE1)", () => {
+  const src = fs.readFileSync(new URL("../src/client/components/StudyguidePanel.tsx", import.meta.url), "utf8");
+  assert.match(src, /const shown = displayMarkdown\(sg\);[\s\S]{0,80}const markdown = fallbackGuideWords\(shown\.markdown\);/);
+  assert.match(src, /blueprintSections\(sg\.meta\)\.map\(\(s\) => \(\{ \.\.\.s, title: fallbackGuideWords\(s\.title\) \}\)\)/);
 });
