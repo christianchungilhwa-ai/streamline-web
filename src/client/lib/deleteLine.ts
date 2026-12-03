@@ -2,6 +2,14 @@
 // and slidesLater, which Claraity works out from the rows. A plain function, tested with node --test
 // (test/deleteLine.test.ts).
 
+/** While the delete dialog reads the project's live status (AB3). */
+export const DELETE_CHECKING = "Checking what stays in ClearCloud…";
+
+/** When that read fails: only what may stay is promised (AB3). */
+export function deleteLineUnread(name: string): string {
+  return `“${name}” will be deleted. Its files in ClearCloud stay there.`;
+}
+
 export function deleteLine(l: { name: string; status: string; slidesKept?: unknown; slidesLater?: unknown }): string {
   // A project that never finished has no ClearCloud files; an older Claraity sends no booleans (H9): today's line.
   if (l.status !== "completed" || typeof l.slidesKept !== "boolean" || typeof l.slidesLater !== "boolean") {

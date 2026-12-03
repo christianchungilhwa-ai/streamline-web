@@ -25,7 +25,8 @@ import {
 import type { ROIRegion, SlideSource } from "@/lib/types";
 import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
-import { deckRefusal } from "@/lib/startRefusal";
+import { deckRefusal, shownAsWritten } from "@/lib/startRefusal";
+import { friendlyError } from "@/lib/errors";
 import { AlertCircle, CheckCircle2, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
 type Phase = "idle" | "creating" | "uploading" | "roi" | "starting" | "done" | "error";
@@ -277,9 +278,9 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       // "upload aborted" to the user.
       const msg = isUploadAborted(e)
         ? "Upload failed — see details below."
-        : e instanceof ApiError
+        : e instanceof ApiError && shownAsWritten(e.status)
           ? e.message
-          : String(e);
+          : friendlyError(e);
       setError(msg);
       setPhase("error");
     }
@@ -308,7 +309,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       openStarted(created.id);
     } catch (e: unknown) {
       const status = e instanceof ApiError ? e.status : 0;
-      const msg = e instanceof ApiError ? e.message : String(e);
+      const msg = e instanceof ApiError && shownAsWritten(status) ? e.message : friendlyError(e);
       if (status === 409 && /processing/i.test(msg)) {
         // An earlier attempt did start it (its response was lost): it is
         // running — open it rather than offering to change the deck.

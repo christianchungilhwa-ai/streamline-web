@@ -4,7 +4,7 @@ import { AlertCircle, ArrowLeft, Ban, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Progress } from "@/components/ui/progress";
-import { stepLabel } from "@/lib/status";
+import { failureLine, stepLabel } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 export interface ProcessingStatusProps {
@@ -61,9 +61,9 @@ export function ProcessingStatus({
         {stoppedAt && (
           <p className="mt-1 text-sm text-muted-foreground">Stopped while {lowerFirst(stoppedAt)}</p>
         )}
-        {error && (
+        {failureLine(error, errorKind) && (
           <Callout tone="danger" className="mt-4 text-left">
-            {error}
+            {failureLine(error, errorKind)}
           </Callout>
         )}
         {deckProblem ? (

@@ -4,6 +4,7 @@ import {
   listLectures,
   renameLecture,
   deleteLecture,
+  getLectureStatus,
   assetUrl,
   type Lecture,
 } from "@/lib/api";
@@ -38,7 +39,7 @@ import { ProjectCard } from "@/components/ProjectCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { cn } from "@/lib/utils";
-import { deleteLine } from "@/lib/deleteLine";
+import { DELETE_CHECKING, deleteLine, deleteLineUnread } from "@/lib/deleteLine";
 import {
   Plus,
   Loader2,
@@ -803,12 +804,22 @@ function DeleteLectureDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // The line goes by the live status, as the purge does, never the list's cache: a finished project's files stay (AB3).
+  const [line, setLine] = useState<string>(DELETE_CHECKING);
 
   useEffect(() => {
-    if (open) {
-      setBusy(false);
-      setDeleteError(null);
-    }
+    if (!open) return;
+    setBusy(false);
+    setDeleteError(null);
+    setLine(DELETE_CHECKING);
+    let alive = true;
+    getLectureStatus(lecture.id).then(
+      (s) => alive && setLine(deleteLine({ ...lecture, status: s.status ?? lecture.status })),
+      () => alive && setLine(deleteLineUnread(lecture.name)),
+    );
+    return () => {
+      alive = false;
+    };
   }, [open, lecture]);
 
   async function confirmDelete() {
@@ -835,7 +846,7 @@ function DeleteLectureDialog({
         <DialogHeader>
           <DialogTitle>Delete project?</DialogTitle>
           <DialogDescription>
-            {deleteLine(lecture)}
+            {line}
           </DialogDescription>
         </DialogHeader>
         {deleteError && <Callout tone="danger">{deleteError}</Callout>}

@@ -64,6 +64,13 @@ const STEP_LABELS: Record<string, string> = {
   completed: "Done",
 };
 
+/** What a failed project's screen says of the failure (AB5): the lecture server's text only when it was written for
+ *  people (errorKind "slides", its deck refusals), else a plain line, never an exception's names or paths. */
+export function failureLine(error: string | null | undefined, errorKind: string | null | undefined): string | null {
+  if (!error) return null;
+  return errorKind === "slides" ? error : "Something went wrong while processing this Streamline project. Try again.";
+}
+
 export function stepLabel(step: string | undefined | null): string {
   if (!step) return "Working";
   return STEP_LABELS[step] ?? humanize(step);
