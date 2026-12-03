@@ -4,10 +4,11 @@
 //   - Claraity's flags, read as not gone when an older Claraity sends none;
 //   - a slide's picture: the frame follows the video, the annotated image and the PDF page follow the slides;
 //   - while the slides are gone, the deck download is off and says so, and the study guide's slide pictures become the
-//     line, but its drawn renders (nano_) still show.
+//     line, but its drawn renders (nano_) still show;
+//   - a refetch after a video or picture fails takes the new flags and keeps the project the viewer already has (T4).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deckDownloadLine, goneLine, goneOf, sgPictureGone, slideView } from "../src/client/lib/gone.ts";
+import { deckDownloadLine, goneLine, goneOf, sgPictureGone, slideView, withGone } from "../src/client/lib/gone.ts";
 
 const VIDEO = "This project's video is in Recently Deleted in ClearCloud.";
 const SLIDES = "This project's slides are in Recently Deleted in ClearCloud.";
@@ -59,4 +60,15 @@ test("the study guide's slide pictures become the line while the slides are gone
   assert.equal(sgPictureGone("studyguide_images/fig_2.png", video), false);
   assert.equal(sgPictureGone("studyguide_images/fig_2.png", none), false);
   assert.equal(sgPictureGone("https://example.com/fig.png", slides), false);
+});
+
+test("a refetch takes the new flags and keeps the same project object, so the player and its sync aren't rebuilt (T4)", () => {
+  const project = { slideNotes: [] };
+  const prev = { lecture: { id: "l", status: "completed" }, project, videoGone: false, slidesGone: false };
+  const next = { lecture: { id: "l", status: "completed" }, project: { slideNotes: [] }, videoGone: true, slidesGone: false };
+  const out = withGone(prev, next);
+  assert.equal(out.project, project);
+  assert.deepEqual(goneOf(out), video);
+  assert.deepEqual(goneOf(withGone(out, { ...next, videoGone: false, slidesGone: true })), slides);
+  assert.equal(withGone(out, { project: null }).project, project); // a refetch that lost the project keeps it
 });
