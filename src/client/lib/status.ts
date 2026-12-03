@@ -83,11 +83,18 @@ export function sectionsToRegenerate<T>(sections: T[]): T[] {
   return sections.length > 1 ? sections : [];
 }
 
-/** A guide saved before 2s named its fallback plainly (AE1): the lecture server called that one section "Full Lecture"
- *  and quoted "Single-section monolith." under the guide's title. Given a section's name or the guide's markdown, the
- *  same text with the name in today's words ("Whole recording") and without the quote. */
+/** A guide saved before 2s said a few things in the lecture server's own words. Given a section's name or the guide's
+ *  markdown, the same text in today's words, and only those exact lines changed:
+ *  - a fallback's one section "Full Lecture" is "Whole recording", and its "> Single-section monolith." quote goes (AE1);
+ *  - an unnamed project's "# Untitled Lecture — Study Guide" is "# Untitled project — Study Guide" (AF1);
+ *  - a slide picture or an illustration that couldn't be made is a plain line, without its reason (AF3). */
 export function fallbackGuideWords(text: string): string {
-  return text.replace(/^> Single-section monolith\.\n*/gm, "").replace(/^(#+ )?Full Lecture$/gm, "$1Whole recording");
+  return text
+    .replace(/^> Single-section monolith\.\n*/gm, "")
+    .replace(/^(#+ )?Full Lecture$/gm, "$1Whole recording")
+    .replace(/^# Untitled Lecture — Study Guide$/gm, "# Untitled project — Study Guide")
+    .replace(/^> ⚠️ Slide \d+ unavailable — .*$/gm, "> This slide's picture isn't available.")
+    .replace(/^> (?:🎨 Illustration unavailable \(image generation not configured\)|⚠️ Illustration unavailable): .*$/gm, "> This illustration isn't available.");
 }
 
 export function stepLabel(step: string | undefined | null): string {

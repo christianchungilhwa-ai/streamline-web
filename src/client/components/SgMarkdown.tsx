@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sgAssetUrl } from "@/lib/studyguideApi";
 import { goneLine, sgPictureGone } from "@/lib/gone";
+import { fallbackGuideWords } from "@/lib/status";
 import { DrawioDiagram } from "./DrawioDiagram";
 import { SgPairTabs } from "./SgPairTabs";
 
@@ -58,7 +59,7 @@ export function SgMarkdown({
         return (
           <SgPairTabs
             data={fenceText(children)}
-            renderMarkdown={(md) => <SgMarkdown markdown={md} lectureId={lectureId} slidesGone={slidesGone} />}
+            renderMarkdown={(md) => <SgMarkdown markdown={fallbackGuideWords(md)} lectureId={lectureId} slidesGone={slidesGone} />}
           />
         );
       }
