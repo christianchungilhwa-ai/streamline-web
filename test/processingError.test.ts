@@ -3,7 +3,7 @@
 // names or paths. Run with `node --test 'test/**/*.test.ts'`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureLine } from "../src/client/lib/status.ts";
+import { failureLine, studyguideErrorLine } from "../src/client/lib/status.ts";
 
 const PLAIN = "Something went wrong while processing this Streamline project. Try again.";
 
@@ -21,4 +21,14 @@ test("anything else is the plain line: a traceback, a path, an unknown kind", ()
 test("no error, no line", () => {
   assert.equal(failureLine(null, null), null);
   assert.equal(failureLine("", "slides"), null);
+});
+
+test("a study guide stream error shows no exception names, only a sentence of its own (AC5)", () => {
+  const plain = "Something went wrong while writing the study guide. Please try again.";
+  assert.equal(studyguideErrorLine("ValueError: section 3 has no slides."), plain);
+  assert.equal(studyguideErrorLine("RuntimeError: ffmpeg exited 1."), plain);
+  assert.equal(studyguideErrorLine("SystemExit: 2."), plain);
+  assert.equal(studyguideErrorLine("connection reset"), plain);
+  assert.equal(studyguideErrorLine(undefined), plain);
+  assert.equal(studyguideErrorLine("The study guide is already being written. Try again in a minute."), "The study guide is already being written. Try again in a minute.");
 });

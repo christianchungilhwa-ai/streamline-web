@@ -4,7 +4,8 @@
 // recording, is the deck's; one about the recording is not. Run with `node --test 'test/**/*.test.ts'`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deckRefusal, shownAsWritten } from "../src/client/lib/startRefusal.ts";
+import fs from "node:fs";
+import { deckRefusal, dialogMessage, shownAsWritten, uploadFailedLine } from "../src/client/lib/startRefusal.ts";
 
 test("Claraity's deck line, the lecture server's deck refusals and the changed-deck 409 go to the deck", () => {
   assert.equal(deckRefusal(400, "The slide deck couldn't be read. Choose it again, or remove it to take the slides from the recording."), true);
@@ -24,4 +25,29 @@ test("the recording's line and a video refusal don't; nor do other answers", () 
 test("the dialog shows an answer's own words only for a 400 or a 409; everything else goes through friendlyError (AB6)", () => {
   assert.deepEqual([400, 409].map(shownAsWritten), [true, true]);
   assert.deepEqual([0, 401, 404, 413, 500, 502, 503].map(shownAsWritten), [false, false, false, false, false, false, false]);
+});
+
+// An ApiError, as Claraity's create and Start answer one (no import of lib/api.ts: it reads Vite's env).
+const answer = (status: number, message: string) => Object.assign(new Error(message), { status });
+const friendly = () => "FRIENDLY";
+
+test("dialogMessage: Claraity's 400 and 409 answers as written, everything else friendly (AB6, AC6)", () => {
+  assert.equal(dialogMessage(answer(409, "ClearCloud is full. Delete files to make a Streamline project."), friendly), "ClearCloud is full. Delete files to make a Streamline project.");
+  assert.equal(dialogMessage(answer(400, "The slide deck couldn't be read. Choose it again, or remove it to take the slides from the recording."), friendly), "The slide deck couldn't be read. Choose it again, or remove it to take the slides from the recording.");
+  assert.equal(dialogMessage(answer(500, "Internal Server Error: Traceback"), friendly), "FRIENDLY");
+  assert.equal(dialogMessage(answer(404, "Not Found"), friendly), "FRIENDLY");
+  assert.equal(dialogMessage("boom", friendly), "FRIENDLY");
+});
+
+test("an upload that failed says so in people's words, whatever its status (AC4)", () => {
+  assert.equal(uploadFailedLine("video"), "The recording couldn't be uploaded. Choose it again.");
+  assert.equal(uploadFailedLine("pdf"), "The slide deck couldn't be uploaded. Choose it again.");
+  assert.equal(dialogMessage(answer(400, "upload failed: 400"), friendly, { upload: "video" }), uploadFailedLine("video"));
+  assert.equal(dialogMessage(Object.assign(answer(409, "upload failed: 409"), { uploadKind: "pdf" }), friendly), uploadFailedLine("pdf"));
+});
+
+test("the New project dialog's three catches all go through dialogMessage (AC6)", () => {
+  const src = fs.readFileSync(new URL("../src/client/components/NewProjectDialog.tsx", import.meta.url), "utf8");
+  assert.equal((src.match(/dialogMessage\(/g) ?? []).length, 3);
+  assert.equal(/e instanceof ApiError[^;]*\? e\.message/.test(src), false);
 });

@@ -31,3 +31,10 @@ test("while the dialog reads the live status it says so; if the read fails it pr
   assert.equal(DELETE_CHECKING, "Checking what stays in ClearCloud…");
   assert.equal(deleteLineUnread("Week 3 review"), "“Week 3 review” will be deleted. Its files in ClearCloud stay there.");
 });
+
+test("a landed video the purge keeps is said to stay, even for a project that never finished (AC8)", () => {
+  const video = "“Week 3 review” will be deleted. Its video stays in your ClearCloud files.";
+  assert.equal(deleteLine({ name: "Week 3 review", status: "failed", videoKept: true, slidesKept: false, slidesLater: false }), video);
+  assert.equal(deleteLine({ name: "Week 3 review", status: "completed", videoKept: true }), video);
+  assert.equal(deleteLine({ name: "Week 3 review", status: "failed", videoKept: false, slidesKept: false, slidesLater: false }), "“Week 3 review” will be permanently deleted. This can't be undone.");
+});
