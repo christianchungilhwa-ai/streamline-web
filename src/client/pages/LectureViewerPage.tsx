@@ -335,7 +335,6 @@ export function LectureViewerPage() {
           step={status?.step}
           progress={status?.progress}
           error={status?.error}
-          projectError={detail.projectError}
           onRetry={retry}
           retrying={retrying}
           retryError={retryError}

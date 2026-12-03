@@ -76,6 +76,9 @@ export interface Lecture {
   thumbnailKey: string | null;
   createdAt: string;
   updatedAt: string;
+  /** What a delete keeps of the slides (Claraity's list; the delete line, lib/deleteLine.ts). */
+  slidesKept?: boolean;
+  slidesLater?: boolean;
 }
 
 export interface CreateLectureResponse {

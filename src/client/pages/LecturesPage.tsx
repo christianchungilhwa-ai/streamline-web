@@ -38,6 +38,7 @@ import { ProjectCard } from "@/components/ProjectCard";
 import { StatusBadge } from "@/components/StatusBadge";
 import { NewProjectDialog } from "@/components/NewProjectDialog";
 import { cn } from "@/lib/utils";
+import { deleteLine } from "@/lib/deleteLine";
 import {
   Plus,
   Loader2,
@@ -834,7 +835,7 @@ function DeleteLectureDialog({
         <DialogHeader>
           <DialogTitle>Delete project?</DialogTitle>
           <DialogDescription>
-            {`“${lecture.name}” will be permanently deleted. This can't be undone.`}
+            {deleteLine(lecture)}
           </DialogDescription>
         </DialogHeader>
         {deleteError && <Callout tone="danger">{deleteError}</Callout>}

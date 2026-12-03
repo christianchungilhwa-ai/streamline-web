@@ -18,8 +18,6 @@ export interface ProcessingStatusProps {
   /** The server's error text for a failed job (kept verbatim: it often
    *  says what to do, e.g. "upload a PDF instead"). */
   error?: string | null;
-  /** Why the finished project couldn't be loaded, if it couldn't. */
-  projectError?: string | null;
   onRetry?: () => void;
   retrying?: boolean;
   /** Already made friendly by the caller. */
@@ -40,7 +38,6 @@ export function ProcessingStatus({
   step,
   progress,
   error,
-  projectError,
   onRetry,
   retrying,
   retryError,
@@ -110,7 +107,6 @@ export function ProcessingStatus({
             {retryError}
           </Callout>
         )}
-        {projectError && <p className="meta mt-3">{projectError}</p>}
       </StatusBody>
     );
   }
@@ -129,7 +125,6 @@ export function ProcessingStatus({
         <p className="mt-1 text-sm text-muted-foreground">
           Processing finished, but its results couldn't be loaded. Please try again later.
         </p>
-        {projectError && <p className="meta mt-3">{projectError}</p>}
         <div className="mt-5 flex justify-center">
           <Button asChild variant="ghost">
             <Link to="/lectures">
@@ -160,7 +155,6 @@ export function ProcessingStatus({
       <p className="mt-4 text-xs text-muted-foreground">
         This usually takes a few minutes. You can leave this page — it'll appear in My Library when ready.
       </p>
-      {projectError && <p className="meta mt-3">{projectError}</p>}
     </StatusBody>
   );
 }

@@ -25,6 +25,7 @@ import {
 import type { ROIRegion, SlideSource } from "@/lib/types";
 import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
+import { deckRefusal } from "@/lib/startRefusal";
 import { AlertCircle, CheckCircle2, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
 type Phase = "idle" | "creating" | "uploading" | "roi" | "starting" | "done" | "error";
@@ -317,9 +318,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       // The server can't use the uploaded deck (its content isn't a deck it
       // reads, it's missing, or it changed): retrying can't help; offer to
       // replace or drop the deck without re-uploading the recording.
-      const deckProblemFromServer =
-        source === "upload" &&
-        ((status === 400 && !/video/i.test(msg)) || (status === 409 && /deck/i.test(msg)));
+      const deckProblemFromServer = source === "upload" && deckRefusal(status, msg);
       if (deckProblemFromServer) setDeckRejected(msg);
       else setError(msg);
       setPhase("roi"); // stay on the ROI screen so they can retry
