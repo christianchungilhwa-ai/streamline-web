@@ -97,6 +97,29 @@ export function fallbackGuideWords(text: string): string {
     .replace(/^> (?:🎨 Illustration unavailable \(image generation not configured\)|⚠️ Illustration unavailable): .*$/gm, "> This illustration isn't available.");
 }
 
+/** The .md download's pair blocks in today's words too (AG1). An sg-pair block keeps its tabs' markdown in its JSON,
+ *  where fallbackGuideWords' line pass can't reach: each tab's content goes through it there, and every other field
+ *  stays. A block with nothing to change, or whose JSON doesn't parse, stays byte for byte. */
+export function pairTabWords(md: string): string {
+  return md.replace(/^```sg-pair\n([\s\S]*?)\n```$/gm, (block, json: string) => {
+    try {
+      const data = JSON.parse(json) as { tabs?: { content?: unknown }[] } | null;
+      let changed = false;
+      for (const tab of Array.isArray(data?.tabs) ? data.tabs : []) {
+        if (typeof tab?.content !== "string") continue;
+        const words = fallbackGuideWords(tab.content);
+        if (words !== tab.content) {
+          tab.content = words;
+          changed = true;
+        }
+      }
+      return changed ? "```sg-pair\n" + JSON.stringify(data) + "\n```" : block;
+    } catch {
+      return block;
+    }
+  });
+}
+
 export function stepLabel(step: string | undefined | null): string {
   if (!step) return "Working";
   return STEP_LABELS[step] ?? humanize(step);

@@ -10,7 +10,7 @@ import {
 } from "@/lib/studyguideApi";
 import { friendlyError } from "@/lib/errors";
 import { formatDate, formatDateFull, plural } from "@/lib/format";
-import { fallbackGuideWords, humanize, sectionsToRegenerate, studyguideErrorLine } from "@/lib/status";
+import { fallbackGuideWords, humanize, pairTabWords, sectionsToRegenerate, studyguideErrorLine } from "@/lib/status";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -374,7 +374,7 @@ export function StudyguidePanel({ lectureId, slidesGone = false }: { lectureId: 
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuItem onSelect={() => downloadMarkdownFile(markdown)}>
+            <DropdownMenuItem onSelect={() => downloadMarkdownFile(pairTabWords(markdown))}>
               <FileDown />
               Download Markdown (.md)
             </DropdownMenuItem>
