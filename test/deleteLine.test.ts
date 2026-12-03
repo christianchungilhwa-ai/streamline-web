@@ -1,0 +1,28 @@
+// Streamline's delete line (plan rev 12 §3.2 "Streamline's delete line", P12 and H; the lectures session's slice 2
+// brief, group 6, with the lead's H9 and H13): it names what stays in ClearCloud, from the list's slidesKept and
+// slidesLater, which Claraity works out from the rows. Run with `node --test 'test/**/*.test.ts'` (no install).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { deleteLine } from "../src/client/lib/deleteLine.ts";
+
+const done = { name: "Week 3 review", status: "completed" };
+
+test("a ClearCloud slides file, or a PDF the purge still lands: the video and the slides stay", () => {
+  assert.equal(deleteLine({ ...done, slidesKept: true, slidesLater: false }), "“Week 3 review” will be deleted. Its video and slides stay in your ClearCloud files.");
+});
+
+test("a presentation kept for q6, before q6: the video stays, the slides will be added", () => {
+  assert.equal(deleteLine({ ...done, slidesKept: false, slidesLater: true }), "“Week 3 review” will be deleted. Its video stays in your ClearCloud files, and its slides will be added there.");
+});
+
+test("slides from the recording, a deck that never lands, or an existing project not reached yet (H13): the video only", () => {
+  assert.equal(deleteLine({ ...done, slidesKept: false, slidesLater: false }), "“Week 3 review” will be deleted. Its video stays in your ClearCloud files.");
+});
+
+test("a project that never finished, or a list without the booleans (an older Claraity, H9): today's line", () => {
+  const today = "“Week 3 review” will be permanently deleted. This can't be undone.";
+  assert.equal(deleteLine({ ...done, status: "failed", slidesKept: true, slidesLater: false }), today);
+  assert.equal(deleteLine({ ...done, status: "processing", slidesKept: false, slidesLater: false }), today);
+  assert.equal(deleteLine(done), today);
+  assert.equal(deleteLine({ ...done, slidesKept: "yes", slidesLater: 0 }), today);
+});

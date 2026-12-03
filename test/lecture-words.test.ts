@@ -1,7 +1,7 @@
 // The plan's word check (plan §3.3 "Words", R and V11; the lead's Z3): nothing a person reads in src/client says
 // "lecture". It scans string literals, template text and JSX text with the TypeScript parser, so identifiers
 // (LectureDetail, lectureId), comments, import paths and routes ("/lectures/…", "/api/streamline/lectures") are left
-// aside. Run with `node --test 'test/**/*.test.ts'` (Node strips the types; no install).
+// aside; and index.html's words (AA3). Run with `node --test 'test/**/*.test.ts'` (Node strips the types; no install).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -23,15 +23,19 @@ export function lectureWords(file: string, source: string): string[] {
   const found: string[] = [];
   const visit = (n: ts.Node): void => {
     let words: string | null = null;
-    if (ts.isJsxText(n)) words = n.text;
+    // JSX text is always read: checked raw, "pre-lecture" and "lecture/seminar" included (AA4).
+    if (ts.isJsxText(n) && /\blectures?\b/i.test(n.text)) words = n.text;
     else if (ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
       const p = n.parent;
       const isModule = ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isExternalModuleReference(p) || (ts.isCallExpression(p) && p.expression.kind === ts.SyntaxKind.ImportKeyword);
       if (!isModule) words = n.text;
     }
-    // A path or URL ("/lectures/…") is no one's reading: its tokens are dropped before the check. A word joined by a
-    // hyphen or an underscore (data-lecture-actions) is a name in code, not a word in a sentence.
-    if (words !== null && /(?<![\w-])lectures?(?![\w-])/i.test(words.replace(/\S*\/\S*/g, ""))) {
+    // In a literal, a path or URL ("/lectures/…", "https://…") is no one's reading: only those tokens are dropped
+    // (AA4). A word joined by a hyphen or an underscore (a data-lecture-actions selector) is a name in code.
+    // shortcut: a hyphen-joined "lecture" in a person-read literal (a toast's "pre-lecture") passes; split the rule by
+    // where the literal is used if one shows up
+    const literal = (t: string) => /(?<![\w-])lectures?(?![\w-])/i.test(t.split(/\s+/).filter((w) => !w.startsWith("/") && !w.includes("://")).join(" "));
+    if (words !== null && (ts.isJsxText(n) || literal(words))) {
       const line = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
       found.push(`${path.relative(ROOT, file)}:${line} ${words.trim().replace(/\s+/g, " ").slice(0, 80)}`);
     }
@@ -50,11 +54,20 @@ test("the scan finds a person-read lecture, and leaves identifiers, comments, im
     `const a = <p>Upload a lecture recording</p>;`,
     `const b = { transcribing: "Transcribing the lecture" };`,
     `const c = \`Lectures from \${who}\`;`,
+    `const d = <p>pre-lecture notes</p>;`,
+    `const e = <p>a lecture/seminar recording</p>;`,
+    `const f = "a lecture/seminar recording"; const g = "https://x.example/lecture/1";`,
   ].join("\n");
-  assert.deepEqual(lectureWords(path.join(ROOT, "x.tsx"), src).map((l) => l.split(" ")[0]), ["x.tsx:5", "x.tsx:6", "x.tsx:7"]);
+  assert.deepEqual(lectureWords(path.join(ROOT, "x.tsx"), src).map((l) => l.split(" ")[0]), ["x.tsx:5", "x.tsx:6", "x.tsx:7", "x.tsx:8", "x.tsx:9", "x.tsx:10"]);
 });
 
 test("nothing a person reads in src/client says \"lecture\"", () => {
   const found = sources(ROOT).flatMap((f) => lectureWords(f, fs.readFileSync(f, "utf8")));
   assert.deepEqual(found, []);
+});
+
+test("index.html's words say nothing of a lecture either: its title and description (AA3)", () => {
+  const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const words = [...html.matchAll(/<title>([^<]*)<\/title>|content="([^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((w) => /\blectures?\b/i.test(w));
+  assert.deepEqual(words, []);
 });
