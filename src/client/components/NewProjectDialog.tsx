@@ -237,7 +237,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       let c = priorJob;
       if (!c) {
         setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled Lecture", extractDeck ? "extract" : "upload");
+        c = await createLecture(name.trim() || "Untitled project", extractDeck ? "extract" : "upload");
         setCreated(c);
       }
 
@@ -254,7 +254,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         setDeckProgress(0);
         setVideoProgress(0);
         setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled Lecture", extractDeck ? "extract" : "upload");
+        c = await createLecture(name.trim() || "Untitled project", extractDeck ? "extract" : "upload");
         setCreated(c);
         setPhase("uploading");
         await uploadFiles(c);
@@ -420,7 +420,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
           <DialogTitle>{inRoi ? "Confirm slide region" : "New project"}</DialogTitle>
           {!inRoi && (
             <DialogDescription>
-              Upload a lecture recording and, optionally, its slide deck. Streamline aligns the
+              Upload a recording and, optionally, its slide deck. Streamline aligns the
               slides with the recording and generates notes for each one.
             </DialogDescription>
           )}
@@ -508,7 +508,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
                 id="np-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Renal physiology — lecture 12"
+                placeholder="e.g. Renal physiology — week 12"
                 maxLength={200}
                 disabled={busy}
               />
@@ -572,7 +572,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
             <DialogFooter>
               {phase === "idle" && !video && (
                 <p id="np-hint" className="text-xs text-muted-foreground sm:mr-auto">
-                  Add the lecture recording to continue
+                  Add the recording to continue
                 </p>
               )}
               <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={busy}>

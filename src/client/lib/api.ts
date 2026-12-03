@@ -152,7 +152,7 @@ export function createLecture(name: string, slideSource: SlideSource = "upload")
  *  keeps the mode and the names it has. */
 export function startLecture(id: string, roi?: ROIRegion, slideSource?: SlideSource, files?: { video?: File | null; deck?: File | null }) {
   const body = startBody(roi, slideSource, files);
-  return request<{ jobId: string; executionArn?: string }>(`/api/streamline/lectures/${id}/start`, {
+  return request<{ jobId: string; executionArn?: string; status?: string }>(`/api/streamline/lectures/${id}/start`, {
     method: "POST",
     body: body ? JSON.stringify(body) : undefined,
   });

@@ -40,7 +40,7 @@ export default function App() {
           element={
             <ComingSoonPage
               title="Community"
-              description="Public lectures and study guides shared by the wider Streamline community — browse, save, and learn from materials posted by other users."
+              description="Public projects and study guides shared by the wider Streamline community — browse, save, and learn from materials posted by other users."
               icon={<CommunityIcon className="h-7 w-7" />}
             />
           }

@@ -280,7 +280,7 @@ export function StudyguidePanel({ lectureId, slidesGone = false }: { lectureId: 
       <EmptyState
         icon={<FileText />}
         title="No study guide yet"
-        description="Generate a study guide from this lecture — distilled notes, key points and concept breakdowns drawn from the aligned slides and transcript."
+        description="Generate a study guide from this Streamline project — distilled notes, key points and concept breakdowns drawn from the aligned slides and transcript."
         action={
           <Button onClick={generate}>
             <Sparkles />

@@ -52,7 +52,7 @@ const STEP_LABELS: Record<string, string> = {
   extracting_frames: "Capturing slides from the video",
   ocrSlideFrames: "Reading slide text",
   detectComplete: "Slides found",
-  transcribing: "Transcribing the lecture",
+  transcribing: "Transcribing the recording",
   aligningTranscript: "Matching speech to slides",
   aligning: "Matching speech to slides",
   rescuingVideoOnly: "Double-checking unmatched slides",

@@ -309,9 +309,13 @@ export function LectureViewerPage() {
       try {
         // No roi argument: the server keeps the userRoi persisted at the
         // original start.
-        await startLecture(detail.lecture.id);
-        setStatus(null);
-        setDetail({ ...detail, lecture: { ...detail.lecture, status: "processing" } });
+        const r = await startLecture(detail.lecture.id);
+        // A finished project answers "completed" (W8): read it again under "Loading project…", never "Processing" (Z1).
+        if (r.status === "completed") setDetail(null);
+        else {
+          setStatus(null);
+          setDetail({ ...detail, lecture: { ...detail.lecture, status: "processing" } });
+        }
         setPollNonce((n) => n + 1);
       } catch (e: unknown) {
         setRetryError(friendlyError(e));
@@ -366,7 +370,7 @@ export function LectureViewerPage() {
       setDeckDownloading(true);
       setDeckError(null);
       try {
-        const base = (detail.lecture.name || "Lecture").replace(/[\\/:*?"<>|]+/g, "-").trim();
+        const base = (detail.lecture.name || "Untitled project").replace(/[\\/:*?"<>|]+/g, "-").trim();
         await downloadSlidesPdf(id, `${base}${extracted ? " (extracted slides)" : ""}.pdf`);
       } catch (e: unknown) {
         setDeckError(`Couldn't download the slides. ${friendlyError(e)}`);
