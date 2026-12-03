@@ -27,7 +27,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { SlideDetailView } from "@/components/SlideDetailView";
 import { StudyguidePanel } from "@/components/StudyguidePanel";
-import { deckDownloadLine, goneLine, goneOf } from "@/lib/gone";
+import { deckDownloadLine, goneLine, goneOf, withGone } from "@/lib/gone";
 import { SlideOutline, firstShownAt } from "@/components/SlideOutline";
 import { ProcessingStatus } from "@/components/ProcessingStatus";
 
@@ -161,6 +161,24 @@ export function LectureViewerPage() {
       if (timer) window.clearTimeout(timer);
     };
   }, [id, pollNonce]);
+
+  // A file deleted while the viewer is open: its video or a picture fails to load, and the flags are read again (T4).
+  // Not on every focus: on a completed project GET /lectures/:id fetches project.json and kicks a landing.
+  // shortcut: one refetch per 30 s however many pictures fail; a delete within 30 s of an unrelated failure waits for a reload
+  useEffect(() => {
+    if (!id) return;
+    let last = 0;
+    const onError = (e: Event) => {
+      const el = e.target;
+      const src = el instanceof HTMLImageElement || el instanceof HTMLVideoElement ? el.currentSrc || el.src : "";
+      if (!src.includes(`/lectures/${id}/`) || Date.now() - last < 30_000) return;
+      last = Date.now();
+      getLecture(id).then((next) => setDetail((prev) => (prev ? withGone(prev, next) : prev)), () => {});
+    };
+    // Load errors don't bubble: caught on the way down.
+    document.addEventListener("error", onError, true);
+    return () => document.removeEventListener("error", onError, true);
+  }, [id]);
 
   // Memoized so usePlaybackSync and the auto-scroll effect see a stable
   // object between renders.
@@ -476,7 +494,7 @@ function ViewerHeader({
 }) {
   const tabs = view && onViewChange ? { view, onViewChange } : null;
   return (
-    <div ref={ref} className="sticky top-0 z-20 shrink-0 lg:static">
+    <div ref={ref} className="@container sticky top-0 z-20 shrink-0 lg:static">
       {/* md and up — the view switch sits in the middle column, so it stays
           at the same x on both tabs. */}
       <div className="hidden h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-b bg-card/85 px-4 backdrop-blur-xl md:grid md:px-6">
@@ -515,7 +533,7 @@ function ViewerHeader({
                 </span>
               )}
               {download.gone && (
-                <span className="max-w-[22rem] truncate text-xs text-muted-foreground" title={download.gone}>
+                <span className="hidden max-w-[22rem] text-right text-xs leading-tight text-muted-foreground @min-[58rem]:line-clamp-2" title={download.gone}>
                   {download.gone}
                 </span>
               )}
@@ -559,9 +577,11 @@ function ViewerHeader({
       {/* Below md a failed download is spelled out under the bar (tooltips
           don't open on touch). Part of the sticky header, so the sticky
           video moves down with it. */}
-      {/* Below md the slides' gone line sits under the bar too, in muted grey. */}
+      {/* The slides' gone line sits in the header, on two lines, only where they hold it whole: a header at least 58rem
+          wide (the sidebar takes its share, so the header's own width decides, not the window's). Narrower, it sits under
+          the bar, in muted grey (T3). */}
       {tabs && download?.gone && (
-        <p className="border-b bg-card/85 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-xl md:hidden">{download.gone}</p>
+        <p className="border-b bg-card/85 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-xl @min-[58rem]:hidden">{download.gone}</p>
       )}
       {tabs && download?.error && (
         <p

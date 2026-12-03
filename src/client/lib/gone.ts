@@ -21,6 +21,12 @@ export function goneOf(detail: { videoGone?: unknown; slidesGone?: unknown }): G
 
 export type SlidePicture = "annotated" | "pdf" | "frame" | "none";
 
+/** A refetch after a video or picture failed (its file may have gone meanwhile): next's flags on prev, whose project
+ *  stays the same object, so the player and its sync aren't rebuilt (T4). */
+export function withGone<T extends object>(prev: T, next: { videoGone?: unknown; slidesGone?: unknown }): T & Gone {
+  return { ...prev, ...goneOf(next) };
+}
+
 /** A slide card's picture (SlideDetailView), today's choice, and the line in its place while its file is gone: a frame
  *  is a still of the video; the annotated image and the PDF page are copies of the slides. */
 export function slideView(
