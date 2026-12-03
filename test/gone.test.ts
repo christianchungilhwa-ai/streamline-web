@@ -5,10 +5,11 @@
 //   - a slide's picture: the frame follows the video, the annotated image and the PDF page follow the slides;
 //   - while the slides are gone, the deck download is off and says so, and the study guide's slide pictures become the
 //     line, but its drawn renders (nano_) still show;
-//   - a refetch after a video or picture fails takes the new flags and keeps the project the viewer already has (T4).
+//   - a refetch after a video or picture fails takes the new flags and keeps the project the viewer already has (T4);
+//   - a download error made before the slides went is dropped once the gone line says why the download is off (Y1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deckDownloadLine, goneLine, goneOf, sgPictureGone, slideView, withGone } from "../src/client/lib/gone.ts";
+import { deckDownloadLine, deckErrorLine, goneLine, goneOf, sgPictureGone, slideView, withGone } from "../src/client/lib/gone.ts";
 
 const VIDEO = "This project's video is in Recently Deleted in ClearCloud.";
 const SLIDES = "This project's slides are in Recently Deleted in ClearCloud.";
@@ -71,4 +72,12 @@ test("a refetch takes the new flags and keeps the same project object, so the pl
   assert.deepEqual(goneOf(out), video);
   assert.deepEqual(goneOf(withGone(out, { ...next, videoGone: false, slidesGone: true })), slides);
   assert.equal(withGone(out, { project: null }).project, project); // a refetch that lost the project keeps it
+});
+
+test("a stale download error goes once the slides are gone; otherwise it stays (Y1)", () => {
+  const err = "Couldn't download the slides. Try again.";
+  assert.equal(deckErrorLine(slides, err), null);
+  assert.equal(deckErrorLine(none, err), err);
+  assert.equal(deckErrorLine(video, err), err);
+  assert.equal(deckErrorLine(none, null), null);
 });
