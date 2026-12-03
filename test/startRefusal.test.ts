@@ -4,7 +4,7 @@
 // recording, is the deck's; one about the recording is not. Run with `node --test 'test/**/*.test.ts'`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deckRefusal } from "../src/client/lib/startRefusal.ts";
+import { deckRefusal, shownAsWritten } from "../src/client/lib/startRefusal.ts";
 
 test("Claraity's deck line, the lecture server's deck refusals and the changed-deck 409 go to the deck", () => {
   assert.equal(deckRefusal(400, "The slide deck couldn't be read. Choose it again, or remove it to take the slides from the recording."), true);
@@ -14,9 +14,14 @@ test("Claraity's deck line, the lecture server's deck refusals and the changed-d
 });
 
 test("the recording's line and a video refusal don't; nor do other answers", () => {
-  assert.equal(deckRefusal(400, "The recording didn't finish uploading. Choose it again to continue."), false);
+  assert.equal(deckRefusal(400, "This Streamline project's recording isn't there any more. Start a new project with it."), false);
   assert.equal(deckRefusal(400, "Video not yet uploaded"), false);
   assert.equal(deckRefusal(409, "This Streamline project can't start right now. Try again in a moment."), false);
   assert.equal(deckRefusal(404, "This Streamline project couldn't be found. It may have been deleted."), false);
   assert.equal(deckRefusal(500, "deck"), false);
+});
+
+test("the dialog shows an answer's own words only for a 400 or a 409; everything else goes through friendlyError (AB6)", () => {
+  assert.deepEqual([400, 409].map(shownAsWritten), [true, true]);
+  assert.deepEqual([0, 401, 404, 413, 500, 502, 503].map(shownAsWritten), [false, false, false, false, false, false, false]);
 });

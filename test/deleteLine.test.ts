@@ -3,7 +3,7 @@
 // slidesLater, which Claraity works out from the rows. Run with `node --test 'test/**/*.test.ts'` (no install).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deleteLine } from "../src/client/lib/deleteLine.ts";
+import { DELETE_CHECKING, deleteLine, deleteLineUnread } from "../src/client/lib/deleteLine.ts";
 
 const done = { name: "Week 3 review", status: "completed" };
 
@@ -25,4 +25,9 @@ test("a project that never finished, or a list without the booleans (an older Cl
   assert.equal(deleteLine({ ...done, status: "processing", slidesKept: false, slidesLater: false }), today);
   assert.equal(deleteLine(done), today);
   assert.equal(deleteLine({ ...done, slidesKept: "yes", slidesLater: 0 }), today);
+});
+
+test("while the dialog reads the live status it says so; if the read fails it promises only what may stay (AB3)", () => {
+  assert.equal(DELETE_CHECKING, "Checking what stays in ClearCloud…");
+  assert.equal(deleteLineUnread("Week 3 review"), "“Week 3 review” will be deleted. Its files in ClearCloud stay there.");
 });
