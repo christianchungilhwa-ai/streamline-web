@@ -48,6 +48,12 @@ export function deckDownloadLine(gone: Gone): string | null {
   return gone.slidesGone ? goneLine("slides") : null;
 }
 
+/** A download error from before the slides went: dropped once the gone line says why the download is off, so the
+ *  line has the header's right column to itself and stays whole (Y1). */
+export function deckErrorLine(gone: Gone, error: string | null): string | null {
+  return gone.slidesGone ? null : error;
+}
+
 /** A study guide picture (its markdown's relative src) that is a copy of the slides: every one but the drawn renders,
  *  nano_<sha16>.png, which are the guide's own (H12). */
 export function sgPictureGone(src: string, gone: Gone): boolean {

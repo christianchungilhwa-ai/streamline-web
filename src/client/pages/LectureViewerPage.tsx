@@ -27,7 +27,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { SlideDetailView } from "@/components/SlideDetailView";
 import { StudyguidePanel } from "@/components/StudyguidePanel";
-import { deckDownloadLine, goneLine, goneOf, withGone } from "@/lib/gone";
+import { deckDownloadLine, deckErrorLine, goneLine, goneOf, withGone } from "@/lib/gone";
 import { SlideOutline, firstShownAt } from "@/components/SlideOutline";
 import { ProcessingStatus } from "@/components/ProcessingStatus";
 
@@ -360,7 +360,7 @@ export function LectureViewerPage() {
     label: extracted ? "Extracted deck" : "Slides PDF",
     tooltip: extracted ? "Download the slide deck built from the recording (PDF)" : "Download the slide deck (PDF)",
     busy: deckDownloading,
-    error: deckError,
+    error: deckErrorLine(gone, deckError),
     gone: deckDownloadLine(gone),
     onClick: async () => {
       setDeckDownloading(true);
@@ -563,7 +563,7 @@ function ViewerHeader({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={download.gone || download.error ? `${download.tooltip}. ${download.gone ?? download.error}` : download.tooltip}
+                aria-label={download.error ? `${download.tooltip}. ${download.error}` : download.tooltip}
                 onClick={download.onClick}
                 disabled={download.busy || !!download.gone}
                 className={cn(download.error && "text-destructive-text")}
