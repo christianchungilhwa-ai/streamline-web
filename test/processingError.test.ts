@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs";
-import { failureLine, fallbackGuideWords, sectionsToRegenerate, studyguideErrorLine } from "../src/client/lib/status.ts";
+import { failureLine, fallbackGuideWords, pairTabWords, sectionsToRegenerate, studyguideErrorLine } from "../src/client/lib/status.ts";
 
 const PLAIN = "Something went wrong while processing this Streamline project. Try again.";
 
@@ -93,10 +93,28 @@ test("the study guide panel reads the shown guide and its section names through 
   assert.match(src, /const shown = displayMarkdown\(sg\);[\s\S]{0,80}const markdown = fallbackGuideWords\(shown\.markdown\);/);
   assert.match(src, /blueprintSections\(sg\.meta\)\.map\(\(s\) => \(\{ \.\.\.s, title: fallbackGuideWords\(s\.title\) \}\)\)/);
   // AF5: the page and the download take that markdown, and nothing reads the shown guide around it.
-  assert.match(src, /downloadMarkdownFile\(markdown\)/);
+  assert.match(src, /downloadMarkdownFile\(pairTabWords\(markdown\)\)/);
   assert.match(src, /markdown=\{resolved \? markdown : stripMarkers\(markdown\)\}/);
   assert.equal(src.match(/shown\.markdown/g)?.length, 1);
   // AF3: a pair block's two tabs, whose markdown sits in the block's JSON, are read through it too.
   const md = fs.readFileSync(new URL("../src/client/components/SgMarkdown.tsx", import.meta.url), "utf8");
   assert.match(md, /renderMarkdown=\{\(md\) => <SgMarkdown markdown=\{fallbackGuideWords\(md\)\}/);
+});
+
+// AG1: the .md download is read too. A pair block keeps its two tabs' markdown in the block's JSON, where
+// fallbackGuideWords' line pass can't reach, so each tab's markdown goes through it there: the JSON parsed, each tab's
+// content mapped, written back. Every other field stays; a block with nothing to change, or JSON that doesn't parse,
+// stays byte for byte.
+test("the download reads a pair block's tabs in today's words too, and leaves every other block as it is (AG1)", () => {
+  const tabs = (slide: string, picture: string) =>
+    JSON.stringify({ tabs: [{ label: "From Slide", content: slide }, { label: "Visualization", content: picture, extra: 1 }], note: "kept" });
+  const pair = (json: string) => "```sg-pair\n" + json + "\n```";
+  const old = pair(tabs("> ⚠️ Slide 3 unavailable — PDF page 3 not available", "## Full Lecture\n\nWords."));
+  const today = pair(tabs("> This slide's picture isn't available.", "## Whole recording\n\nWords."));
+  assert.equal(pairTabWords(`# Week 5 — Study Guide\n\n${old}\n\n*Glycolysis*`), `# Week 5 — Study Guide\n\n${today}\n\n*Glycolysis*`);
+  // As 2s writes it (Python's separators): nothing to change, so not even the spacing changes.
+  const asSaved = '```sg-pair\n{"tabs": [{"label": "From Slide", "content": "![Slide 3](studyguide_images/page_3.png)"}]}\n```';
+  assert.equal(pairTabWords(asSaved), asSaved);
+  const broken = '```sg-pair\n{"tabs": [{"content": "> ⚠️ Slide 3 unavailable — x"}\n```';
+  assert.equal(pairTabWords(broken), broken);
 });
