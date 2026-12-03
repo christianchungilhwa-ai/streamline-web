@@ -15,8 +15,8 @@ export interface ProcessingStatusProps {
   step?: string | null;
   /** 0–1 job progress, when the server reports it. */
   progress?: number | null;
-  /** The server's error text for a failed job (kept verbatim: it often
-   *  says what to do, e.g. "upload a PDF instead"). */
+  /** The server's error text for a failed job: shown as written only when it is a deck refusal (errorKind
+   *  "slides", e.g. "upload a PDF instead"), else a plain line (lib/status.ts failureLine). */
   error?: string | null;
   onRetry?: () => void;
   retrying?: boolean;

@@ -71,6 +71,14 @@ export function failureLine(error: string | null | undefined, errorKind: string 
   return errorKind === "slides" ? error : "Something went wrong while processing this Streamline project. Try again.";
 }
 
+/** A study guide stream's error as a person reads it (AC5): the server's message only when it is already a sentence
+ *  and names no exception ("ValueError: …"), else a plain line. */
+export function studyguideErrorLine(message: string | undefined): string {
+  const msg = (message ?? "").trim();
+  if (msg.length <= 200 && /^[A-Z].*[.!?]$/.test(msg) && !/^\w+(Error|Exception|Exit)\b:/.test(msg)) return msg;
+  return "Something went wrong while writing the study guide. Please try again.";
+}
+
 export function stepLabel(step: string | undefined | null): string {
   if (!step) return "Working";
   return STEP_LABELS[step] ?? humanize(step);

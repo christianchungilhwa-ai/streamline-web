@@ -10,7 +10,7 @@ import {
 } from "@/lib/studyguideApi";
 import { friendlyError } from "@/lib/errors";
 import { formatDate, formatDateFull, plural } from "@/lib/format";
-import { humanize } from "@/lib/status";
+import { humanize, studyguideErrorLine } from "@/lib/status";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -182,7 +182,7 @@ export function StudyguidePanel({ lectureId, slidesGone = false }: { lectureId: 
             setState({ kind: "ready", sg: { markdown: ev.markdown, meta: ev.meta } });
           } else if (ev.type === "error") {
             gotError = true;
-            setState({ kind: "error", message: streamErrorMessage(ev.message), stage: "generate" });
+            setState({ kind: "error", message: studyguideErrorLine(ev.message), stage: "generate" });
           }
         },
         ctrl.signal,
@@ -514,14 +514,6 @@ function GeneratedMeta({
       {sectionCount ? plural(sectionCount, "section") : null}
     </p>
   );
-}
-
-/** SSE `error` frames carry the server's raw message; show it only when
- *  it already reads as a sentence, otherwise a plain fallback. */
-function streamErrorMessage(message: string | undefined): string {
-  const msg = (message ?? "").trim();
-  if (msg.length <= 200 && /^[A-Z].*[.!?]$/.test(msg)) return msg;
-  return "Something went wrong while writing the study guide. Please try again.";
 }
 
 /** The RAW (pre-resolution) markdown can carry `SLIDE_IMG:N` reference

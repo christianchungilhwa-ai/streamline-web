@@ -25,7 +25,7 @@ import {
 import type { ROIRegion, SlideSource } from "@/lib/types";
 import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
-import { deckRefusal, shownAsWritten } from "@/lib/startRefusal";
+import { deckRefusal, dialogMessage } from "@/lib/startRefusal";
 import { friendlyError } from "@/lib/errors";
 import { AlertCircle, CheckCircle2, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
@@ -213,6 +213,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
           setFailedUpload((prev) =>
             prev ?? { kind, name: file.name, percent: Math.round(fraction * 100) },
           );
+          (err as { uploadKind?: string }).uploadKind = kind; // said in people's words (AC4)
         }
         throw err;
       });
@@ -278,9 +279,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       // "upload aborted" to the user.
       const msg = isUploadAborted(e)
         ? "Upload failed — see details below."
-        : e instanceof ApiError && shownAsWritten(e.status)
-          ? e.message
-          : friendlyError(e);
+        : dialogMessage(e, friendlyError);
       setError(msg);
       setPhase("error");
     }
@@ -309,7 +308,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       openStarted(created.id);
     } catch (e: unknown) {
       const status = e instanceof ApiError ? e.status : 0;
-      const msg = e instanceof ApiError && shownAsWritten(status) ? e.message : friendlyError(e);
+      const msg = dialogMessage(e, friendlyError);
       if (status === 409 && /processing/i.test(msg)) {
         // An earlier attempt did start it (its response was lost): it is
         // running — open it rather than offering to change the deck.
@@ -363,9 +362,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       );
     } catch (e: unknown) {
       if (isUploadAborted(e)) return; // dialog cancelled
-      setDeckRejected(
-        `Uploading “${file.name}” failed: ${e instanceof ApiError ? e.message : String(e)}`,
-      );
+      setDeckRejected(dialogMessage(e, friendlyError, { upload: "pdf" }));
       setPhase("roi");
       return;
     } finally {

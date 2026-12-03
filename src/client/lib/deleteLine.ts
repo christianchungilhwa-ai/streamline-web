@@ -10,10 +10,11 @@ export function deleteLineUnread(name: string): string {
   return `“${name}” will be deleted. Its files in ClearCloud stay there.`;
 }
 
-export function deleteLine(l: { name: string; status: string; slidesKept?: unknown; slidesLater?: unknown }): string {
-  // A project that never finished has no ClearCloud files; an older Claraity sends no booleans (H9): today's line.
+export function deleteLine(l: { name: string; status: string; slidesKept?: unknown; slidesLater?: unknown; videoKept?: unknown }): string {
+  // A project that never finished, or an older Claraity's answer without the booleans (H9): today's line, unless a
+  // landed video the purge keeps names it (AC8).
   if (l.status !== "completed" || typeof l.slidesKept !== "boolean" || typeof l.slidesLater !== "boolean") {
-    return `“${l.name}” will be permanently deleted. This can't be undone.`;
+    return l.videoKept === true ? `“${l.name}” will be deleted. Its video stays in your ClearCloud files.` : `“${l.name}” will be permanently deleted. This can't be undone.`;
   }
   if (l.slidesKept) return `“${l.name}” will be deleted. Its video and slides stay in your ClearCloud files.`;
   if (l.slidesLater) return `“${l.name}” will be deleted. Its video stays in your ClearCloud files, and its slides will be added there.`;

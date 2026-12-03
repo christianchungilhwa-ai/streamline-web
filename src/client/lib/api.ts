@@ -79,6 +79,8 @@ export interface Lecture {
   /** What a delete keeps of the slides (Claraity's list; the delete line, lib/deleteLine.ts). */
   slidesKept?: boolean;
   slidesLater?: boolean;
+  /** A landed video the purge keeps (AC8). */
+  videoKept?: boolean;
 }
 
 export interface CreateLectureResponse {

@@ -863,7 +863,7 @@ function DeleteLectureDialog({
             type="button"
             variant="destructive"
             onClick={confirmDelete}
-            disabled={busy}
+            disabled={busy || line === DELETE_CHECKING}
           >
             {busy && <Loader2 className="animate-spin" />}
             {busy ? "Deleting…" : "Delete"}
