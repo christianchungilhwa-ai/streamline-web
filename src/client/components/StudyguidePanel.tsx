@@ -10,7 +10,7 @@ import {
 } from "@/lib/studyguideApi";
 import { friendlyError } from "@/lib/errors";
 import { formatDate, formatDateFull, plural } from "@/lib/format";
-import { humanize, sectionsToRegenerate, studyguideErrorLine } from "@/lib/status";
+import { fallbackGuideWords, humanize, sectionsToRegenerate, studyguideErrorLine } from "@/lib/status";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -341,8 +341,10 @@ export function StudyguidePanel({ lectureId, slidesGone = false }: { lectureId: 
 
   // ready
   const { sg } = state;
-  const { markdown, resolved } = displayMarkdown(sg);
-  const sections = blueprintSections(sg.meta);
+  const shown = displayMarkdown(sg);
+  const { resolved } = shown;
+  const markdown = fallbackGuideWords(shown.markdown);
+  const sections = blueprintSections(sg.meta).map((s) => ({ ...s, title: fallbackGuideWords(s.title) }));
   const busy = regenSection !== null;
   const regeneratingTitle =
     regenSection !== null

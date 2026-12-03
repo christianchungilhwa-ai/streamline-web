@@ -83,6 +83,13 @@ export function sectionsToRegenerate<T>(sections: T[]): T[] {
   return sections.length > 1 ? sections : [];
 }
 
+/** A guide saved before 2s named its fallback plainly (AE1): the lecture server called that one section "Full Lecture"
+ *  and quoted "Single-section monolith." under the guide's title. Given a section's name or the guide's markdown, the
+ *  same text with the name in today's words ("Whole recording") and without the quote. */
+export function fallbackGuideWords(text: string): string {
+  return text.replace(/^> Single-section monolith\.\n*/gm, "").replace(/^(#+ )?Full Lecture$/gm, "$1Whole recording");
+}
+
 export function stepLabel(step: string | undefined | null): string {
   if (!step) return "Working";
   return STEP_LABELS[step] ?? humanize(step);
