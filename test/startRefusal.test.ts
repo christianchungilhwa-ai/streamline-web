@@ -46,8 +46,15 @@ test("an upload that failed says so in people's words, whatever its status (AC4)
   assert.equal(dialogMessage(Object.assign(answer(409, "upload failed: 409"), { uploadKind: "pdf" }), friendly), uploadFailedLine("pdf"));
 });
 
-test("the New project dialog's three catches all go through dialogMessage (AC6)", () => {
+test("an upload that never reached the server, or was too large, keeps friendlyError's own line (AD3)", () => {
+  assert.equal(dialogMessage(Object.assign(answer(0, "network error during upload"), { uploadKind: "video" }), friendly), "FRIENDLY");
+  assert.equal(dialogMessage(Object.assign(answer(413, "upload failed: 413"), { uploadKind: "pdf" }), friendly), "FRIENDLY");
+  assert.equal(dialogMessage(answer(0, "upload timed out"), friendly, { upload: "pdf" }), "FRIENDLY");
+});
+
+test("the New project dialog's three catches all go through dialogMessage, and its uploads tag their kind (AC6, AD4)", () => {
   const src = fs.readFileSync(new URL("../src/client/components/NewProjectDialog.tsx", import.meta.url), "utf8");
   assert.equal((src.match(/dialogMessage\(/g) ?? []).length, 3);
   assert.equal(/e instanceof ApiError[^;]*\? e\.message/.test(src), false);
+  assert.match(src, /\.uploadKind = kind;/);
 });

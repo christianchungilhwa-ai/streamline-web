@@ -2,6 +2,7 @@
 // brief, group 6, with the lead's H9 and H13): it names what stays in ClearCloud, from the list's slidesKept and
 // slidesLater, which Claraity works out from the rows. Run with `node --test 'test/**/*.test.ts'` (no install).
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import { DELETE_CHECKING, deleteLine, deleteLineUnread } from "../src/client/lib/deleteLine.ts";
 
@@ -37,4 +38,10 @@ test("a landed video the purge keeps is said to stay, even for a project that ne
   assert.equal(deleteLine({ name: "Week 3 review", status: "failed", videoKept: true, slidesKept: false, slidesLater: false }), video);
   assert.equal(deleteLine({ name: "Week 3 review", status: "completed", videoKept: true }), video);
   assert.equal(deleteLine({ name: "Week 3 review", status: "failed", videoKept: false, slidesKept: false, slidesLater: false }), "“Week 3 review” will be permanently deleted. This can't be undone.");
+});
+
+test("the delete dialog's line is announced when it settles: role=status (AD5)", () => {
+  const src = fs.readFileSync(new URL("../src/client/pages/LecturesPage.tsx", import.meta.url), "utf8");
+  const dialog = src.slice(src.indexOf("function DeleteLectureDialog"));
+  assert.match(dialog, /<DialogDescription role="status">/);
 });

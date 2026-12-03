@@ -3,7 +3,7 @@
 // names or paths. Run with `node --test 'test/**/*.test.ts'`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureLine, studyguideErrorLine } from "../src/client/lib/status.ts";
+import { failureLine, sectionsToRegenerate, studyguideErrorLine } from "../src/client/lib/status.ts";
 
 const PLAIN = "Something went wrong while processing this Streamline project. Try again.";
 
@@ -23,12 +23,26 @@ test("no error, no line", () => {
   assert.equal(failureLine("", "slides"), null);
 });
 
-test("a study guide stream error shows no exception names, only a sentence of its own (AC5)", () => {
+test("a study guide stream error is always the plain line: no exception names, no job ids (AC5, AD1)", () => {
   const plain = "Something went wrong while writing the study guide. Please try again.";
-  assert.equal(studyguideErrorLine("ValueError: section 3 has no slides."), plain);
-  assert.equal(studyguideErrorLine("RuntimeError: ffmpeg exited 1."), plain);
-  assert.equal(studyguideErrorLine("SystemExit: 2."), plain);
-  assert.equal(studyguideErrorLine("connection reset"), plain);
-  assert.equal(studyguideErrorLine(undefined), plain);
-  assert.equal(studyguideErrorLine("The study guide is already being written. Try again in a minute."), "The study guide is already being written. Try again in a minute.");
+  for (const said of [
+    "ValueError: section 3 has no slides.",
+    "RuntimeError: ffmpeg exited 1.",
+    "SystemExit: 2.",
+    "StyleguideStopped: the study guide for job 6c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5 was stopped.",
+    "Stopped writing the study guide for 6c1d2e3f-4a5b-4c6d-8e7f-8091a2b3c4d5.",
+    "The study guide is already being written. Try again in a minute.",
+    "connection reset",
+    undefined,
+  ]) {
+    assert.equal(studyguideErrorLine(said), plain);
+  }
+});
+
+test("the Regenerate menu offers single sections only when there are two or more: one section is the whole guide (AD2)", () => {
+  const one = [{ sectionIndex: 0, title: "Full Lecture" }];
+  const two = [{ sectionIndex: 0, title: "Membranes" }, { sectionIndex: 1, title: "Signalling" }];
+  assert.deepEqual(sectionsToRegenerate(one), []);
+  assert.deepEqual(sectionsToRegenerate([]), []);
+  assert.equal(sectionsToRegenerate(two), two);
 });
