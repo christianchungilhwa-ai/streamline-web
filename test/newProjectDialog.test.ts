@@ -122,7 +122,8 @@ test("leaving the page stops the wait: nothing runs on into the region step's su
 test("one info box after a picked deck is removed (W2b-6), and the readying words are announced (W2b nit)", () => {
   assert.match(dialog, /\{extractDeck && !deckNote && \(/);
   // mounted while a picked file is on the card, filled only while it is readied, so the change is announced (W2c nit)
-  assert.match(card, /\{picked && \(\s*<span role="status" className="inline-flex items-center gap-1\.5 text-xs text-muted-foreground">\s*\{readying && \(/);
+  // (empty, it leaves the card's flow, so the card's gaps stay as the approved sheets draw them)
+  assert.match(card, /\{picked && \(\s*<span role="status" className="inline-flex items-center gap-1\.5 text-xs text-muted-foreground empty:absolute">\s*\{readying && \(/);
 });
 
 test("the picker's rows keep a focus ring, its list merges Claraity's search past 500, and its Try again starts the search over (W2b-7, -8)", () => {
