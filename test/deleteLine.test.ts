@@ -40,6 +40,16 @@ test("a landed video the purge keeps is said to stay, even for a project that ne
   assert.equal(deleteLine({ name: "Week 3 review", status: "failed", videoKept: false, slidesKept: false, slidesLater: false }), "“Week 3 review” will be permanently deleted. This can't be undone.");
 });
 
+test("a project that never finished, made from files picked from ClearCloud: what stays is named (slice 2p §7)", () => {
+  const unfinished = { name: "Week 3 review", status: "uploading", slidesKept: false, slidesLater: false };
+  assert.equal(deleteLine({ ...unfinished, videoKept: true }), "“Week 3 review” will be deleted. Its video stays in your ClearCloud files.");
+  assert.equal(deleteLine({ ...unfinished, slidesFileKept: true }), "“Week 3 review” will be deleted. Its slides stay in your ClearCloud files.");
+  assert.equal(deleteLine({ ...unfinished, videoKept: true, slidesFileKept: true }), "“Week 3 review” will be deleted. Its video and slides stay in your ClearCloud files.");
+  assert.equal(deleteLine({ name: "Week 3 review", status: "failed", slidesFileKept: true }), "“Week 3 review” will be deleted. Its slides stay in your ClearCloud files.");
+  assert.equal(deleteLine({ ...unfinished, videoKept: false, slidesFileKept: false }), "“Week 3 review” will be permanently deleted. This can't be undone.");
+  assert.equal(deleteLine({ ...unfinished, slidesFileKept: "yes" }), "“Week 3 review” will be permanently deleted. This can't be undone.");
+});
+
 test("the delete dialog's line is announced when it settles: role=status (AD5)", () => {
   const src = fs.readFileSync(new URL("../src/client/pages/LecturesPage.tsx", import.meta.url), "utf8");
   const dialog = src.slice(src.indexOf("function DeleteLectureDialog"));

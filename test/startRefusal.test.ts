@@ -58,3 +58,40 @@ test("the New project dialog's three catches all go through dialogMessage, and i
   assert.equal(/e instanceof ApiError[^;]*\? e\.message/.test(src), false);
   assert.match(src, /\.uploadKind = kind;/);
 });
+
+// Slice 2p (brief rev 2 §6 W1, §7): Claraity's new answers about files picked from ClearCloud pass through as written,
+// one test each; the deck's go to the deck, the others don't.
+test("a picked id Claraity refuses (P6, a 400): as written, not the deck's", () => {
+  const line = "That file can't be used here. Choose another file.";
+  assert.equal(dialogMessage(answer(400, line), friendly), line);
+});
+
+test("the bound on picking (a 409): as written, not the deck's", () => {
+  const line = "You have 3 new Streamline projects made from ClearCloud files that haven't started. Start or delete one, then try again.";
+  assert.equal(dialogMessage(answer(409, line), friendly), line);
+  assert.equal(deckRefusal(409, line), false);
+});
+
+test("create's full line when the deck is the only fresh file (a 409), with Google Drive or without: as written", () => {
+  for (const line of [
+    "ClearCloud is full. Delete files, choose the deck from ClearCloud, or remove it to take the slides from the recording.",
+    "ClearCloud is full. Delete files, keep PDFs on Google Drive, choose the deck from ClearCloud, or remove it to take the slides from the recording.",
+  ]) {
+    assert.equal(dialogMessage(answer(409, line), friendly), line);
+  }
+});
+
+test("Start's picked-deck refusal (a 400) and its deck room line (a 409): as written, and the deck's", () => {
+  const refused = "The slide deck couldn't be read. Remove it to take the slides from the recording.";
+  const room = "The slide deck needs 40 MB and ClearCloud has 12 MB left. Delete files, choose a smaller deck, or use the recording instead.";
+  assert.equal(dialogMessage(answer(400, refused), friendly), refused);
+  assert.equal(deckRefusal(400, refused), true);
+  assert.equal(dialogMessage(answer(409, room), friendly), room);
+  assert.equal(deckRefusal(409, room), true);
+});
+
+test("Start or roi-suggest while the picked files are readied (a 409): as written, not the deck's", () => {
+  const line = "Your files are still getting ready.";
+  assert.equal(dialogMessage(answer(409, line), friendly), line);
+  assert.equal(deckRefusal(409, line), false);
+});
