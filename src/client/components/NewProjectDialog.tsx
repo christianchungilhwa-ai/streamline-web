@@ -887,7 +887,7 @@ function FileSelectCard({
           )}
           {/* Mounted while a picked file is on the card, filled while it is readied, so the change is announced. */}
           {picked && (
-            <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground empty:absolute">
               {readying && (
                 <>
                   <Loader2 aria-hidden className="size-3.5 animate-spin" />
