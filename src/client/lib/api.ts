@@ -13,7 +13,7 @@
  * All helpers below throw `ApiError` on non-2xx responses.
  */
 
-import { createBody, startBody } from "./bodies";
+import { createBody, startBody, type Slots } from "./bodies";
 import type { ROIRegion, SlideSource } from "./types";
 
 export class ApiError extends Error {
@@ -79,8 +79,10 @@ export interface Lecture {
   /** What a delete keeps of the slides (Claraity's list; the delete line, lib/deleteLine.ts). */
   slidesKept?: boolean;
   slidesLater?: boolean;
-  /** A landed video the purge keeps (AC8). */
+  /** A landed video the purge keeps (AC8), or a video picked from ClearCloud (2p). */
   videoKept?: boolean;
+  /** A slide deck picked from ClearCloud, which stays there (2p §7). */
+  slidesFileKept?: boolean;
 }
 
 export interface CreateLectureResponse {
@@ -143,20 +145,21 @@ export function getLecture(id: string) {
   return request<LectureDetail>(`/api/streamline/lectures/${id}`);
 }
 
-export function createLecture(name: string, slideSource: SlideSource = "upload") {
+/** Create the project: the deck choice and the ids of files picked from ClearCloud come from the cards' slots. */
+export function createLecture(name: string, slots: Slots) {
   return request<CreateLectureResponse>("/api/streamline/lectures", {
     method: "POST",
-    body: JSON.stringify(createBody(name, slideSource)),
+    body: JSON.stringify(createBody(name, slots)),
   });
 }
 
 /** Start (or restart) processing. `slideSource`: "upload" when a deck was
  *  uploaded, "extract" to have the server build the deck from the
- *  recording. `files`: the chosen video and deck, whose own names Claraity
- *  keeps for ClearCloud. Omitted (e.g. the viewer's Retry), the server
+ *  recording. `slots`: the cards' video and deck; a fresh file's own name
+ *  Claraity keeps for ClearCloud. Omitted (e.g. the viewer's Retry), the server
  *  keeps the mode and the names it has. */
-export function startLecture(id: string, roi?: ROIRegion, slideSource?: SlideSource, files?: { video?: File | null; deck?: File | null }) {
-  const body = startBody(roi, slideSource, files);
+export function startLecture(id: string, roi?: ROIRegion, slideSource?: SlideSource, slots?: Partial<Slots>) {
+  const body = startBody(roi, slideSource, slots);
   return request<{ jobId: string; executionArn?: string; status?: string }>(`/api/streamline/lectures/${id}/start`, {
     method: "POST",
     body: body ? JSON.stringify(body) : undefined,

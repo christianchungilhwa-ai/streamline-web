@@ -10,11 +10,15 @@ export function deleteLineUnread(name: string): string {
   return `“${name}” will be deleted. Its files in ClearCloud stay there.`;
 }
 
-export function deleteLine(l: { name: string; status: string; slidesKept?: unknown; slidesLater?: unknown; videoKept?: unknown }): string {
+export function deleteLine(l: { name: string; status: string; slidesKept?: unknown; slidesLater?: unknown; videoKept?: unknown; slidesFileKept?: unknown }): string {
   // A project that never finished, or an older Claraity's answer without the booleans (H9): today's line, unless a
-  // landed video the purge keeps names it (AC8).
+  // landed video the purge keeps (AC8) or a file picked from ClearCloud (2p §7) names what stays.
   if (l.status !== "completed" || typeof l.slidesKept !== "boolean" || typeof l.slidesLater !== "boolean") {
-    return l.videoKept === true ? `“${l.name}” will be deleted. Its video stays in your ClearCloud files.` : `“${l.name}” will be permanently deleted. This can't be undone.`;
+    const video = l.videoKept === true;
+    const slides = l.slidesFileKept === true;
+    if (video && slides) return `“${l.name}” will be deleted. Its video and slides stay in your ClearCloud files.`;
+    if (slides) return `“${l.name}” will be deleted. Its slides stay in your ClearCloud files.`;
+    return video ? `“${l.name}” will be deleted. Its video stays in your ClearCloud files.` : `“${l.name}” will be permanently deleted. This can't be undone.`;
   }
   if (l.slidesKept) return `“${l.name}” will be deleted. Its video and slides stay in your ClearCloud files.`;
   if (l.slidesLater) return `“${l.name}” will be deleted. Its video stays in your ClearCloud files, and its slides will be added there.`;

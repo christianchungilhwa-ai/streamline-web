@@ -27,9 +27,10 @@ import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
 import { deckRefusal, dialogMessage } from "@/lib/startRefusal";
 import { friendlyError } from "@/lib/errors";
+import { buttonLabel, type Phase, type Slots } from "@/lib/bodies";
+import { sized } from "@/lib/libraryList";
 import { AlertCircle, CheckCircle2, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
-type Phase = "idle" | "creating" | "uploading" | "roi" | "starting" | "done" | "error";
 
 type FailedUpload = { kind: "video" | "pdf"; name: string; percent: number };
 
@@ -140,6 +141,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   const submitDisabled = !video || checkingDeck || (phase !== "idle" && phase !== "error");
   // No deck chosen: the server extracts one from the recording.
   const extractDeck = deck === null;
+  const slots: Slots = { video: video ? { fresh: video } : null, deck: deck ? { fresh: deck } : null };
 
   async function pickDeck(file: File | null) {
     const seq = ++pickSeq.current;
@@ -240,7 +242,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       let c = priorJob;
       if (!c) {
         setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled project", extractDeck ? "extract" : "upload");
+        c = await createLecture(name.trim() || "Untitled project", slots);
         setCreated(c);
       }
 
@@ -257,7 +259,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         setDeckProgress(0);
         setVideoProgress(0);
         setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled project", extractDeck ? "extract" : "upload");
+        c = await createLecture(name.trim() || "Untitled project", slots);
         setCreated(c);
         setPhase("uploading");
         await uploadFiles(c);
@@ -304,7 +306,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       setPhase("starting");
       // A deck left over from an earlier, failed attempt on this same job
       // is ignored in extract mode — the server builds its own.
-      await startLecture(created.id, roi, source, { video, deck });
+      await startLecture(created.id, roi, source, slots);
       openStarted(created.id);
     } catch (e: unknown) {
       const status = e instanceof ApiError ? e.status : 0;
@@ -581,7 +583,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
                 aria-describedby={phase === "idle" && !video ? "np-hint" : undefined}
               >
                 {busy && <Loader2 className="animate-spin" />}
-                {phaseLabel(phase)}
+                {buttonLabel(phase)}
               </Button>
             </DialogFooter>
           </form>
@@ -589,25 +591,6 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       </DialogContent>
     </Dialog>
   );
-}
-
-function phaseLabel(p: Phase): string {
-  switch (p) {
-    case "idle":
-      return "Continue";
-    case "creating":
-      return "Creating…";
-    case "uploading":
-      return "Uploading…";
-    case "roi":
-      return "Confirm region";
-    case "starting":
-      return "Starting…";
-    case "done":
-      return "Done";
-    case "error":
-      return "Try again";
-  }
 }
 
 /** Same FileSelectCard as the old UploadPage — kept private here
@@ -678,7 +661,7 @@ function FileSelectCard({
         {file ? (
           <span id={detailId} className="line-clamp-1 max-w-full text-xs text-muted-foreground">
             <span className="text-foreground">{file.name}</span>
-            <span className="tabular-nums"> · {(file.size / (1024 * 1024)).toFixed(1)} MB</span>
+            <span className="tabular-nums"> · {sized(file.size)}</span>
           </span>
         ) : (
           <span id={detailId} className="meta">
