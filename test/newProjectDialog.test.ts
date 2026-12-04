@@ -36,10 +36,9 @@ test("the dialog's controls read the slots: create, the uploads, the wait for pi
   assert.match(dialog, /jobFits\(/);
 });
 
-test("while readied, the dialog asks files-ready every READY_POLL_MS and reads each answer with readyStep", () => {
+test("while readied, the dialog asks files-ready through lib/ready.ts's poll (every READY_POLL_MS, each answer read by readyStep)", () => {
   assert.match(dialog, /filesReady\(/);
-  assert.match(dialog, /READY_POLL_MS/);
-  assert.match(dialog, /readyStep\(/);
+  assert.match(dialog, /poll\(/);
 });
 
 test("a problem's button deletes this project and clears that card (as cancelFromRoi does)", () => {
@@ -78,7 +77,7 @@ test("“Getting files ready…” is busy and locked, and its Cancel deletes th
 
 test("after create the dialog goes where phaseAfterCreate says: it uploads only when a fresh file does", () => {
   assert.match(dialog, /const next = phaseAfterCreate\(slots\);/);
-  assert.match(dialog, /if \(next === "uploading"\) \{/);
+  assert.match(dialog, /if \(next === "uploading"( && uploadedFor\.current !== c\.id)?\) \{/);
 });
 
 // The lead's W2b calls (pins on the TSX; the rules are in lib/ and tested there).
