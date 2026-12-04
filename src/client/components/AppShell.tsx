@@ -344,9 +344,10 @@ export function AppShell() {
               collapsed={effCollapsed}
             />
             <CrossAppShortcut
-              href="https://claraity.app/streamlinevx"
-              label="StreamlineVX"
-              icon="/vx-logo.png"
+              href="https://claraity.app/clearcloud"
+              label="ClearCloud"
+              icon="/clearcloud-icon.png"
+              light
               collapsed={effCollapsed}
             />
             <CrossAppShortcut
