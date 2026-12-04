@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { PICKER_SEARCH, pickerTitle, pickerView } from "../src/client/lib/libraryList.ts";
 
 const year = new Date().getFullYear();
-const file = (id: string, name: string) => ({ id, name, sizeBytes: 4.2 * 1024 * 1024, pageCount: 31, createdAt: `${year}-11-26T12:00:00.000Z` });
+const file = (id: string, name: string) => ({ id, name, sizeBytes: 4.2 * 1024 * 1024, pageCount: 31, createdAt: new Date(year, 10, 26, 12).toISOString() });
 const pdfs = [file("1", "Review session slides"), file("2", "Renal week 12 slides"), file("3", "Café economics")];
 const loaded = (files = pdfs, more = false, keptOnDrive = 0) => ({ state: "loaded" as const, list: { files, more, keptOnDrive } });
 
@@ -35,8 +35,10 @@ test("rows newest first as Claraity sends them, each with its label; a search fo
   assert.deepEqual((pickerView("deck", loaded(), " cafe ").body as { rows: { id: string }[] }).rows.map((r) => r.id), ["3"]);
 });
 
-test("a search that matches nothing names it", () => {
-  assert.deepEqual(pickerView("deck", loaded(), " anatomy ").body, { show: "none", line: "No files match “anatomy”." });
+test("a search that matches nothing names it, with no footer (as the approved sheet draws it)", () => {
+  const view = pickerView("deck", loaded(pdfs, false, 2), " anatomy ");
+  assert.deepEqual(view.body, { show: "none", line: "No files match “anatomy”." });
+  assert.deepEqual(view.footers, []);
 });
 
 test("the footers: Google Drive's line only when PDFs are kept there (P3), the cap's only past 500", () => {

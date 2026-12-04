@@ -95,3 +95,7 @@ export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body:
   if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers };
   return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f) })) }, footers };
 }
+
+// Stubs for the tests-first commit (the lead's W2 call: My Files' search); the code commit writes them.
+export const searchTerms = (q: string): string[] => [q];
+export const nameMatches = (_name: string, _terms: string[]): boolean => false;

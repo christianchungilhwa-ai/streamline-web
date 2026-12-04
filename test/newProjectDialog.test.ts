@@ -68,3 +68,14 @@ test("the picker is a step in the same dialog: its title, Back, the list and its
   assert.match(picker, /pickerView\(/);
   assert.match(picker, /placeholder=\{PICKER_SEARCH\}/);
 });
+
+test("“Getting files ready…” is busy and locked, and its Cancel deletes the project as the region step's does (the lead's W2 call)", () => {
+  assert.match(dialog, /const busy = isBusy\(phase\);/);
+  assert.match(dialog, /disabled=\{!canCancel\(phase\)\}/);
+  assert.match(dialog, /phase === "readying" \? void cancelFromRoi\(\) : handleOpenChange\(false\)/);
+});
+
+test("after create the dialog goes where phaseAfterCreate says: it uploads only when a fresh file does", () => {
+  assert.match(dialog, /const next = phaseAfterCreate\(slots\);/);
+  assert.match(dialog, /if \(next === "uploading"\) \{/);
+});

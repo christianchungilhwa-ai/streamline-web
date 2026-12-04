@@ -81,3 +81,8 @@ export function startBody(roi?: ROIRegion, slideSource?: SlideSource, slots: Par
   };
   return Object.keys(body).length ? body : undefined;
 }
+
+// Stubs for the tests-first commit (the lead's W2 calls); the code commit writes them.
+export const isBusy = (_p: Phase): boolean => false;
+export const canCancel = (_p: Phase): boolean => false;
+export const phaseAfterCreate = (_s: Slots): Phase => "uploading";

@@ -9,7 +9,7 @@
 //     still pending (the lead's ruling on the sheets, 12-04).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buttonLabel, createBody, jobFits, phaseAfterUploads, slideSourceFor, slotName, startBody, uploadsFor } from "../src/client/lib/bodies.ts";
+import { buttonLabel, canCancel, createBody, isBusy, jobFits, phaseAfterCreate, phaseAfterUploads, slideSourceFor, slotName, startBody, uploadsFor } from "../src/client/lib/bodies.ts";
 
 const roi = { x: 0.1, y: 0.1, width: 0.8, height: 0.6 };
 const fresh = (name: string) => ({ fresh: { name, size: 1 } as File });
@@ -99,4 +99,17 @@ test("Try again keeps the project only while the cards still match what it was m
   const freshOnly = { video: fresh("Lecture 5.mp4"), deck: fresh("Week 3.pdf") };
   assert.equal(jobFits(freshOnly, { video: fresh("Lecture 5.mp4"), deck: fresh("Week 4.pdf") }), true);
   assert.equal(jobFits(freshOnly, { video: fresh("Lecture 5.mp4"), deck: null }), true);
+});
+
+test("after create: “Uploading…” only when a fresh file uploads; with none it goes straight to the wait or the region step (the lead's W2 call)", () => {
+  assert.equal(phaseAfterCreate({ video: fresh("Lecture 5.mp4"), deck: picked(P, "Week 3") }), "uploading");
+  assert.equal(phaseAfterCreate({ video: picked(V, "Lecture 5"), deck: fresh("Week 3.pdf") }), "uploading");
+  assert.equal(phaseAfterCreate({ video: picked(V, "Lecture 5"), deck: picked(P, "Week 3") }), "readying");
+  assert.equal(phaseAfterCreate({ video: picked(V, "Lecture 5"), deck: null }), "readying");
+});
+
+test("“Getting files ready…” is busy (the dialog stays open), and it alone of the busy steps can be canceled: a long wait has a way out", () => {
+  const phases = ["idle", "creating", "uploading", "readying", "roi", "starting", "done", "error"] as const;
+  assert.deepEqual(phases.filter(isBusy), ["creating", "uploading", "readying", "starting"]);
+  assert.deepEqual(phases.filter(canCancel), ["idle", "readying", "roi", "done", "error"]);
 });

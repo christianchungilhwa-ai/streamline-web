@@ -1,16 +1,21 @@
-// The picker's rows and a card's label (slice 2p brief rev 2 §6 W1): ClearCloud's own size, length and day words and its
-// search fold, copied into lib/libraryList.ts. Each copy is pinned to ClearCloud's values (src/shared/storageSize.ts,
-// clearcloud/videoFiles.ts, clearcloud/listParts.tsx), so a card reads as ClearCloud's list does. Run with
-// `node --test 'test/**/*.test.ts'` (Node strips the types; no install).
+// The picker's rows and a card's label (slice 2p brief rev 2 §6 W1): ClearCloud's own size, length and day words, and My
+// Files' search (the lead's W2 call: the picker lists My Files' files, so it searches as My Files does), copied into
+// lib/libraryList.ts. Each copy is pinned to ClearCloud's values (src/shared/storageSize.ts, clearcloud/videoFiles.ts,
+// clearcloud/listParts.tsx, studyboard/boardItems.ts with its tests boardItems.test.ts and boardSearch.test.ts), so a
+// card reads and a search finds as ClearCloud's list does. Run with `node --test 'test/**/*.test.ts'` (no install).
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { test } from "node:test";
-import { fileLabel, fold, lengthWords, matching, shortDay, sized } from "../src/client/lib/libraryList.ts";
+import { fileLabel, lengthWords, matching, nameMatches, searchTerms, shortDay, sized } from "../src/client/lib/libraryList.ts";
 
 const MB = 1024 * 1024;
 const GB = 1024 * MB;
 const year = new Date().getFullYear();
-const day = (y: number, md: string) => `${y}-${md}T12:00:00.000Z`;
+/** Noon, this machine's time, on that day: the label's day is the local one. */
+const day = (y: number, md: string) => {
+  const [m, d] = md.split("-").map(Number);
+  return new Date(y, m! - 1, d, 12).toISOString();
+};
 
 test("sized is ClearCloud's size, rounded down (storageSize.test.ts's own cases)", () => {
   const cases: [number, string][] = [
@@ -41,10 +46,34 @@ test("shortDay is ClearCloud's day: the year only when it isn't this year", () =
   assert.equal(shortDay(day(year - 1, "11-28")), `Nov 28, ${year - 1}`);
 });
 
-test("fold is ClearCloud's search fold: accents dropped, letters composed, lower case", () => {
-  assert.equal(fold("Café Notes"), "cafe notes");
-  assert.equal(fold("경제학 노트".normalize("NFD")), "경제학 노트".normalize("NFC"));
-  assert.equal(fold("ÉCOLE"), "ecole");
+// My Files' search, pinned to boardItems' own cases (boardItems.test.ts "search terms", boardSearch.test.ts).
+const matches = (name: string, query: string) => nameMatches(name, searchTerms(query));
+
+test("My Files' search: case and accents folded, split on spaces, every word in any order", () => {
+  assert.deepEqual(searchTerms("  Pathologie  FINALE "), ["pathologie", "finale"]);
+  assert.equal(matches("Pathologie Finale", "finale path"), true);
+  assert.equal(matches("Pathologie", "finale path"), false);
+  for (const name of ["Cafetería", "Cafeteri\u0301a"]) {
+    assert.equal(matches(name, "cafeteria"), true);
+    assert.equal(matches(name, "cafeteri\u0301a"), true); // typed decomposed, as some keyboards send an accent
+  }
+});
+
+test("My Files' search: a Korean word matches at every step an input method shows while it is typed", () => {
+  for (const step of ["ㅇ", "어", "엏", "어후", "어휘"]) assert.deepEqual([step, matches("한국어 어휘 1과", step)], [step, true]);
+  for (const step of ["한", "한ㄱ", "한구", "한국", "한국ㅇ", "한국어"]) assert.deepEqual([step, matches("한국어 어휘 1과", step)], [step, true]);
+  assert.equal(matches("닭고기 요리", "달"), true); // 달 is how 닭 is typed
+  assert.equal(matches("한국어 어휘", "한국어 엏"), true);
+  assert.equal(matches("한국어 어휘", "엏 한국어"), false); // only the last word's last syllable is read that way
+  assert.equal(matches("중국어 어휘", "한ㄱ"), false);
+  assert.equal(matches("한국어 어휘 1과: 인사와 소개", "소개 한국어"), true);
+  assert.equal(matches("기본어휘 연습", "어휘"), true);
+  assert.equal(matches("한국어 어휘", "어휘".normalize("NFD")), true);
+});
+
+test("My Files' search: Chinese anywhere in a name, full-width letters folded", () => {
+  assert.equal(matches("中文阅读 第一课：我的家", "我的家 中文"), true);
+  assert.equal(matches("ＨＳＫ 三级 词汇", "hsk"), true);
 });
 
 test("a recording's label is its size, its length and its day", () => {
@@ -56,9 +85,10 @@ test("a slide deck's label is its size, its pages and its day", () => {
   assert.equal(fileLabel({ id: "p", name: "Week 3", sizeBytes: 4.2 * MB, pageCount: 31, createdAt: day(year, "11-26") }), "4.2 MB · 31 pages · Nov 26");
   assert.equal(fileLabel({ id: "p", name: "Week 3", sizeBytes: 0.1 * MB, pageCount: 1, createdAt: day(year, "11-02") }), "0.1 MB · 1 page · Nov 2");
   assert.equal(fileLabel({ id: "p", name: "Week 3", sizeBytes: 0.1 * MB, pageCount: null, createdAt: day(year, "11-02") }), "0.1 MB · Nov 2");
+  assert.equal(fileLabel({ id: "p", name: "Week 3", sizeBytes: 0.1 * MB, pageCount: 0, createdAt: day(year, "11-02") }), "0.1 MB · 0 pages · Nov 2");
 });
 
-test("search folds both sides: “Café” finds “cafe”, an NFD Korean name its NFC form; an empty search keeps every file", () => {
+test("the picker's search is My Files': “Café” finds “cafe”, an NFD Korean name its NFC form; an empty search keeps every file", () => {
   const files = [
     { id: "1", name: "cafe economics", sizeBytes: 1, createdAt: day(year, "11-01") },
     { id: "2", name: "경제학 노트".normalize("NFD"), sizeBytes: 1, createdAt: day(year, "11-01") },

@@ -61,7 +61,7 @@ test("the New project dialog's three catches all go through dialogMessage, and i
 
 // Slice 2p (brief rev 2 §6 W1, §7): Claraity's new answers about files picked from ClearCloud pass through as written,
 // one test each; the deck's go to the deck, the others don't.
-test("a picked id Claraity refuses (P6, a 400): as written, not the deck's", () => {
+test("a picked id Claraity refuses (P6, a 400, at create): as written", () => {
   const line = "That file can't be used here. Choose another file.";
   assert.equal(dialogMessage(answer(400, line), friendly), line);
 });
