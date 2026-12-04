@@ -149,3 +149,8 @@ test("a project gone under the dialog (404) is dropped, so Try again makes a new
 test("after a retry's old project is deleted, nothing still names it (W2c nit)", () => {
   assert.match(dialog, /await deleteLecture\(priorJob\.id\)\.catch\(\(\) => undefined\);\s*made = null;\s*setCreated\(null\);\s*madeWith\.current = null;\s*setPhase\("creating"\);/);
 });
+
+test("after a picked file's problem, a change to either card also clears the broken one (W2b nit, pinned for W2c)", () => {
+  const changed = dialog.slice(dialog.indexOf("function slotChanged"), dialog.indexOf("\n  }\n", dialog.indexOf("function slotChanged")));
+  assert.match(changed, /if \(readyProblem\.slot === "video"\) setVideo\(null\);\s*else setDeck\(null\);/);
+});
