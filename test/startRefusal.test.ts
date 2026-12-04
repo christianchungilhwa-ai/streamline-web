@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fs from "node:fs";
-import { deckRefusal, dialogMessage, shownAsWritten, uploadFailedLine } from "../src/client/lib/startRefusal.ts";
+import { deckRefusal, deckRefusalChoices, deckRemovedNote, dialogMessage, shownAsWritten, uploadFailedLine } from "../src/client/lib/startRefusal.ts";
 
 test("Claraity's deck line, the lecture server's deck refusals and the changed-deck 409 go to the deck", () => {
   assert.equal(deckRefusal(400, "The slide deck couldn't be read. Choose it again, or remove it to take the slides from the recording."), true);
@@ -94,4 +94,18 @@ test("Start or roi-suggest while the picked files are readied (a 409): as writte
   const line = "Your files are still getting ready.";
   assert.equal(dialogMessage(answer(409, line), friendly), line);
   assert.equal(deckRefusal(409, line), false);
+});
+
+test("a refused deck picked from ClearCloud offers only to remove it (P4); a fresh one also to choose another", () => {
+  assert.deepEqual(deckRefusalChoices({ picked: { id: "p", name: "Week 3", label: "4.2 MB · 31 pages · Nov 26" } }), ["remove"]);
+  assert.deepEqual(deckRefusalChoices({ fresh: { name: "Week 3.pdf" } as File }), ["replace", "remove"]);
+});
+
+test("the note after removing the deck: a picked one stays in ClearCloud", () => {
+  assert.equal(
+    deckRemovedNote({ picked: { id: "p", name: "Week 3", label: "4.2 MB · 31 pages · Nov 26" } }),
+    "Deck removed from this project. It stays in your ClearCloud files, and the slides will be taken from the recording. Confirm the slide region.",
+  );
+  assert.equal(deckRemovedNote({ fresh: { name: "Week 3.pdf" } as File }), "Deck removed. Confirm the slide region, and the deck will be reconstructed from the recording.");
+  assert.equal(deckRemovedNote(null), "Deck removed. Confirm the slide region, and the deck will be reconstructed from the recording.");
 });

@@ -3,7 +3,7 @@
 // `node --test 'test/**/*.test.ts'` (no install).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readyStep } from "../src/client/lib/ready.ts";
+import { READY_POLL_MS, readyStep } from "../src/client/lib/ready.ts";
 
 test("ready: go to the region step", () => {
   assert.equal(readyStep({ ready: true }), "go");
@@ -33,4 +33,8 @@ test("an answer it can't read waits, never goes", () => {
   assert.equal(readyStep({} as never), "wait");
   assert.equal(readyStep({ ready: "yes" } as never), "wait");
   assert.equal(readyStep({ ready: false, problem: { slot: "audio" } } as never), "wait");
+});
+
+test("the dialog asks every 2 s", () => {
+  assert.equal(READY_POLL_MS, 2000);
 });

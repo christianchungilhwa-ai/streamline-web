@@ -9,7 +9,7 @@
 //     still pending (the lead's ruling on the sheets, 12-04).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buttonLabel, createBody, phaseAfterUploads, slideSourceFor, startBody, uploadsFor } from "../src/client/lib/bodies.ts";
+import { buttonLabel, createBody, jobFits, phaseAfterUploads, slideSourceFor, slotName, startBody, uploadsFor } from "../src/client/lib/bodies.ts";
 
 const roi = { x: 0.1, y: 0.1, width: 0.8, height: 0.6 };
 const fresh = (name: string) => ({ fresh: { name, size: 1 } as File });
@@ -81,4 +81,22 @@ test("Start sends no name for a picked file: it keeps its ClearCloud name", () =
 
 test("the viewer's Retry sends nothing, so the server keeps the names and the mode it has", () => {
   assert.equal(startBody(), undefined);
+});
+
+test("a card's name: the fresh file's own, or the picked file's ClearCloud name", () => {
+  assert.equal(slotName(fresh("Week 3.pdf")), "Week 3.pdf");
+  assert.equal(slotName(picked(P, "Week 3")), "Week 3");
+  assert.equal(slotName(null), null);
+});
+
+test("Try again keeps the project only while the cards still match what it was made with (its picked ids)", () => {
+  const made = { video: fresh("Lecture 5.mp4"), deck: picked(P, "Week 3") };
+  assert.equal(jobFits(made, { video: fresh("Lecture 6.mp4"), deck: picked(P, "Week 3") }), true);
+  assert.equal(jobFits(made, { video: fresh("Lecture 5.mp4"), deck: null }), false);
+  assert.equal(jobFits(made, { video: fresh("Lecture 5.mp4"), deck: fresh("Week 3.pdf") }), false);
+  assert.equal(jobFits(made, { video: picked(V, "Lecture 5"), deck: picked(P, "Week 3") }), false);
+  assert.equal(jobFits(made, { video: fresh("Lecture 5.mp4"), deck: picked(V, "Other") }), false);
+  const freshOnly = { video: fresh("Lecture 5.mp4"), deck: fresh("Week 3.pdf") };
+  assert.equal(jobFits(freshOnly, { video: fresh("Lecture 5.mp4"), deck: fresh("Week 4.pdf") }), true);
+  assert.equal(jobFits(freshOnly, { video: fresh("Lecture 5.mp4"), deck: null }), true);
 });
