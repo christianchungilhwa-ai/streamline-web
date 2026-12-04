@@ -1,6 +1,7 @@
 // The picker's rows and a card's label (slice 2p brief rev 2 §6 W1): what Claraity's /api/streamline/library answers,
 // in ClearCloud's own words. sized, lengthWords, shortDay and fold are copies of ClearCloud's (src/shared/storageSize.ts,
-// clearcloud/videoFiles.ts, clearcloud/listParts.tsx), pinned to its values in test/libraryList.test.ts.
+// clearcloud/videoFiles.ts, clearcloud/listParts.tsx), pinned to its values in test/libraryList.test.ts. The picker step's
+// view of each answer and search is here too (test/picker.test.ts): node runs these files without resolving imports.
 
 /** One file the picker lists: a recording (its length) or a PDF (its pages). */
 export interface LibraryFile {
@@ -62,4 +63,35 @@ export function fileLabel(f: LibraryFile): string {
 export function matching<T extends { name: string }>(files: T[], q: string): T[] {
   const want = fold(q.trim());
   return want ? files.filter((f) => fold(f.name).includes(want)) : files;
+}
+
+// ---- The picker step (slice 2p §6 W2, §7) ----
+
+export type PickKind = "video" | "deck";
+export type PickerLoad = { state: "loading" } | { state: "failed" } | { state: "loaded"; list: LibraryList };
+export type PickerRow = LibraryFile & { label: string };
+export type PickerBody =
+  | { show: "loading"; line: string }
+  | { show: "failed"; line: string; retry: string }
+  | { show: "empty"; line: string }
+  | { show: "none"; line: string }
+  | { show: "rows"; rows: PickerRow[] };
+
+export const PICKER_SEARCH = "Search your files";
+export const pickerTitle = (k: PickKind) => (k === "video" ? "Choose a recording from ClearCloud" : "Choose a slide deck from ClearCloud");
+
+/** The step's body and its footers for `load`, searched for `q`. */
+export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body: PickerBody; footers: string[] } {
+  if (load.state === "loading") return { body: { show: "loading", line: "Loading your files…" }, footers: [] };
+  if (load.state === "failed") return { body: { show: "failed", line: "Couldn't load your files.", retry: "Try again" }, footers: [] };
+  const { files, more, keptOnDrive } = load.list;
+  const footers = [
+    ...(kind === "deck" && (keptOnDrive ?? 0) > 0 ? ["PDFs on Google Drive don't show here."] : []),
+    ...(more ? ["Showing your newest 500. Search to find older files."] : []),
+  ];
+  const want = q.trim();
+  const rows = matching(files, want);
+  if (!want && !rows.length) return { body: { show: "empty", line: kind === "video" ? "No videos in ClearCloud yet." : "No PDFs in ClearCloud yet." }, footers };
+  if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers };
+  return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f) })) }, footers };
 }

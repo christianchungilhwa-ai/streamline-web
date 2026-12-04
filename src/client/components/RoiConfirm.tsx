@@ -4,6 +4,7 @@ import { Callout } from "@/components/ui/callout";
 import { cn } from "@/lib/utils";
 import { AlertCircle, Loader2 } from "lucide-react";
 import type { ROIRegion } from "@/lib/types";
+import { videoSource } from "@/lib/videoSource";
 
 /** Matches streamline-server's ROIRegion.full_frame() default. */
 const DEFAULT_ROI: ROIRegion = { x: 0.1, y: 0.1, width: 0.8, height: 0.8 };
@@ -91,7 +92,8 @@ function updateCorner(prev: ROIRegion, corner: Corner, nx: number, ny: number): 
 }
 
 export interface RoiConfirmProps {
-  videoFile: File;
+  /** The recording: a file from this computer, or the URL of one picked from ClearCloud. */
+  video: File | string;
   /** Server-suggested ROI; null while detecting or if detection failed. */
   suggestion: ROIRegion | null;
   detecting: boolean;
@@ -114,7 +116,7 @@ export interface RoiConfirmProps {
  * iOS's on-device RectangleDetector).
  */
 export function RoiConfirm({
-  videoFile,
+  video,
   suggestion,
   detecting,
   busy,
@@ -136,22 +138,24 @@ export function RoiConfirm({
   // Extract 6 frames across the timeline (mirrors iOS sampleTimes).
   useEffect(() => {
     let cancelled = false;
-    const url = URL.createObjectURL(videoFile);
-    const video = document.createElement("video");
-    video.src = url;
-    video.muted = true;
-    video.preload = "auto";
-    video.playsInline = true;
+    const source = videoSource(video);
+    const el = document.createElement("video");
+    // Before the source: a picked recording's frames are drawn only if it was read with CORS.
+    if (source.crossOrigin) el.crossOrigin = source.crossOrigin;
+    el.src = source.src;
+    el.muted = true;
+    el.preload = "auto";
+    el.playsInline = true;
     setExtracting(true);
 
-    video.onloadedmetadata = async () => {
-      const dur = video.duration;
+    el.onloadedmetadata = async () => {
+      const dur = el.duration;
       if (!Number.isFinite(dur) || dur <= 0) {
         if (!cancelled) setExtracting(false);
         return;
       }
-      if (video.videoWidth && video.videoHeight) {
-        setAspect(video.videoWidth / video.videoHeight);
+      if (el.videoWidth && el.videoHeight) {
+        setAspect(el.videoWidth / el.videoHeight);
       }
       const times = [
         Math.min(15, dur * 0.05),
@@ -168,7 +172,7 @@ export function RoiConfirm({
       for (const t of times) {
         if (cancelled) return;
         try {
-          out.push({ time: t, src: await seekAndCapture(video, t) });
+          out.push({ time: t, src: await seekAndCapture(el, t) });
         } catch {
           /* skip a frame we couldn't grab */
         }
@@ -181,15 +185,15 @@ export function RoiConfirm({
         setExtracting(false);
       }
     };
-    video.onerror = () => {
+    el.onerror = () => {
       if (!cancelled) setExtracting(false);
     };
 
     return () => {
       cancelled = true;
-      URL.revokeObjectURL(url);
+      source.release();
     };
-  }, [videoFile]);
+  }, [video]);
 
   // Adopt the server suggestion when it arrives, unless the user already
   // started adjusting the box.

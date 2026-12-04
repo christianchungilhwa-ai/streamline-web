@@ -1,6 +1,9 @@
 // While a file picked from ClearCloud is readied (slice 2p brief rev 2 §6 W1, §7): files-ready's answer as the dialog's
 // next step. Tested with node --test (test/ready.test.ts).
 
+/** How often the dialog asks while a picked file is readied. */
+export const READY_POLL_MS = 2000;
+
 /** Claraity's files-ready answer. */
 export interface FilesReady {
   ready: boolean;

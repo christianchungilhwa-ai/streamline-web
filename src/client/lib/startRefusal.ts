@@ -1,5 +1,6 @@
 // Which of Start's refusals the New project dialog shows at the deck (the lead's AA1). Tested with node --test
 // (test/startRefusal.test.ts).
+import type { Slot } from "./bodies";
 
 /** The dialog shows an answer's own words only for a 400 or a 409 (Claraity's worded Start answers and the deck
  *  refusals); everything else goes through friendlyError (AB6). */
@@ -26,3 +27,13 @@ export function deckRefusal(status: number, message: string): boolean {
   if (status === 409) return /deck/i.test(message);
   return status === 400 && (/deck/i.test(message) || !/video|recording/i.test(message));
 }
+
+/** The ways out of Start's deck refusal: a deck picked from ClearCloud can only be removed (P4); a fresh one can also be
+ *  replaced with another file. */
+export const deckRefusalChoices = (deck: Slot): ("replace" | "remove")[] => (deck && "picked" in deck ? ["remove"] : ["replace", "remove"]);
+
+/** The region step's note after the deck is removed: a picked deck stays in ClearCloud. */
+export const deckRemovedNote = (deck: Slot): string =>
+  deck && "picked" in deck
+    ? "Deck removed from this project. It stays in your ClearCloud files, and the slides will be taken from the recording. Confirm the slide region."
+    : "Deck removed. Confirm the slide region, and the deck will be reconstructed from the recording.";

@@ -14,6 +14,9 @@
  */
 
 import { createBody, startBody, type Slots } from "./bodies";
+import type { LibraryList } from "./libraryList";
+import type { FilesReady } from "./ready";
+import { libraryVideoUrl } from "./videoSource";
 import type { ROIRegion, SlideSource } from "./types";
 
 export class ApiError extends Error {
@@ -89,8 +92,9 @@ export interface CreateLectureResponse {
   id: string;
   name: string;
   status: string;
-  videoUploadUrl: string;
-  pdfUploadUrl: string;
+  /** Left out for a file picked from ClearCloud: the browser sends nothing there (2p §4.1). */
+  videoUploadUrl?: string;
+  pdfUploadUrl?: string;
 }
 
 export interface StatusResponse {
@@ -165,6 +169,21 @@ export function startLecture(id: string, roi?: ROIRegion, slideSource?: SlideSou
     body: body ? JSON.stringify(body) : undefined,
   });
 }
+
+/** The student's ClearCloud files a project can be made from (2p §4.9): newest first, `more` past the cap; `q` asks
+ *  Claraity to search all of them. */
+export function listLibrary(kind: "video" | "pdf", q = "") {
+  const query = new URLSearchParams({ kind, ...(q ? { q } : {}) });
+  return request<LibraryList>(`/api/streamline/library?${query}`);
+}
+
+/** Whether the project's files picked from ClearCloud are on the lecture server yet (2p §4.5). */
+export function filesReady(id: string) {
+  return request<FilesReady>(`/api/streamline/lectures/${id}/files-ready`);
+}
+
+/** Where the region step reads a recording picked from ClearCloud. */
+export const pickedVideoUrl = (id: string) => libraryVideoUrl(API_BASE, id);
 
 /** Ask the server to suggest a slide-region ROI for the uploaded video so the
  *  user can confirm/adjust it before processing (parity with the iOS step).

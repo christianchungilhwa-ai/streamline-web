@@ -19,17 +19,21 @@ import {
   isUploadAborted,
   suggestRoi,
   deleteLecture,
+  filesReady,
+  pickedVideoUrl,
   ApiError,
   type CreateLectureResponse,
 } from "@/lib/api";
 import type { ROIRegion, SlideSource } from "@/lib/types";
 import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
-import { deckRefusal, dialogMessage } from "@/lib/startRefusal";
+import { deckRefusal, deckRefusalChoices, deckRemovedNote, dialogMessage } from "@/lib/startRefusal";
 import { friendlyError } from "@/lib/errors";
-import { buttonLabel, type Phase, type Slots } from "@/lib/bodies";
-import { sized } from "@/lib/libraryList";
-import { AlertCircle, CheckCircle2, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
+import { buttonLabel, jobFits, phaseAfterUploads, slotName, uploadsFor, type Phase, type Slot, type Slots } from "@/lib/bodies";
+import { pickerTitle, sized, type PickerRow, type PickKind } from "@/lib/libraryList";
+import { READY_POLL_MS, readyStep, type ReadyProblem } from "@/lib/ready";
+import { ClearCloudPicker } from "@/components/ClearCloudPicker";
+import { AlertCircle, CheckCircle2, Cloud, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
 
 type FailedUpload = { kind: "video" | "pdf"; name: string; percent: number };
@@ -108,8 +112,15 @@ export interface NewProjectDialogProps {
 export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [deck, setDeck] = useState<File | null>(null);
-  const [video, setVideo] = useState<File | null>(null);
+  // Each card's slot: nothing, a file from this computer, or a file picked from ClearCloud (slice 2p).
+  const [deck, setDeck] = useState<Slot>(null);
+  const [video, setVideo] = useState<Slot>(null);
+  // The picker step, when open: which card it fills.
+  const [picking, setPicking] = useState<PickKind | null>(null);
+  // A picked file Claraity couldn't ready: its line and the way to choose another.
+  const [readyProblem, setReadyProblem] = useState<ReadyProblem | null>(null);
+  // The cards the project was made with: Try again keeps it only while they still fit (jobFits).
+  const madeWith = useRef<Slots | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [deckProgress, setDeckProgress] = useState(0);
@@ -134,14 +145,14 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   const pickSeq = useRef(0);
   const [checkingDeck, setCheckingDeck] = useState(false);
 
-  const busy = phase === "creating" || phase === "uploading" || phase === "starting";
+  const busy = phase === "creating" || phase === "uploading" || phase === "readying" || phase === "starting";
   // Once the job exists on the server, only leave via explicit buttons.
   const locked = busy || phase === "roi";
   // "error" stays submittable — that's the in-place "Try again".
-  const submitDisabled = !video || checkingDeck || (phase !== "idle" && phase !== "error");
+  const submitDisabled = !video || checkingDeck || !!readyProblem || (phase !== "idle" && phase !== "error");
   // No deck chosen: the server extracts one from the recording.
   const extractDeck = deck === null;
-  const slots: Slots = { video: video ? { fresh: video } : null, deck: deck ? { fresh: deck } : null };
+  const slots: Slots = { video, deck };
 
   async function pickDeck(file: File | null) {
     const seq = ++pickSeq.current;
@@ -158,7 +169,8 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       setCheckingDeck(false);
     }
     setDeckPickError(null);
-    setDeck(file);
+    slotChanged();
+    setDeck(file ? { fresh: file } : null);
     setDeckProgress(0);
     // A failure report about the previous deck no longer describes anything.
     if (failedUpload?.kind === "pdf") {
@@ -166,6 +178,35 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       setError(null);
     }
   }
+  // A file chosen in the picker step fills its card, replacing what was there.
+  function onPicked(row: PickerRow) {
+    const picked = { picked: { id: row.id, name: row.name, label: row.label } };
+    slotChanged();
+    if (picking === "video") {
+      setVideo(picked);
+      if (failedUpload?.kind === "video") {
+        setFailedUpload(null);
+        setError(null);
+      }
+    } else {
+      pickSeq.current++; // a fresh deck still being checked loses to this pick
+      setCheckingDeck(false);
+      setDeckPickError(null);
+      setDeck(picked);
+      setDeckProgress(0);
+      if (failedUpload?.kind === "pdf") {
+        setFailedUpload(null);
+        setError(null);
+      }
+    }
+    setPicking(null);
+  }
+
+  // After a picked file's problem the project no longer fits new cards: it goes, as the problem's own button does.
+  function slotChanged() {
+    if (readyProblem) void discardProject();
+  }
+
   const inRoi = phase === "roi" || phase === "starting";
   // Keep the bars frozen at their failure percents while showing the error.
   const showUploadProgress =
@@ -187,7 +228,6 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   // PUT the files to the job's pre-shared URLs (parallel), recording
   // which file failed and how far it got so the error state can say so.
   async function uploadFiles(c: CreateLectureResponse) {
-    if (!video) return;
     abortInflightUploads();
     const controller = new AbortController();
     uploadAbortRef.current = controller;
@@ -221,10 +261,31 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       });
     };
     try {
-      await Promise.all([
-        deck ? put("pdf", deck, c.pdfUploadUrl, setDeckProgress) : Promise.resolve(),
-        put("video", video, c.videoUploadUrl, setVideoProgress),
-      ]);
+      // Only fresh files upload; Claraity readies a picked one itself.
+      await Promise.all(
+        uploadsFor(slots).map(({ kind, file }) =>
+          kind === "pdf" ? put("pdf", file, c.pdfUploadUrl ?? "", setDeckProgress) : put("video", file, c.videoUploadUrl ?? "", setVideoProgress),
+        ),
+      );
+    } finally {
+      if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
+    }
+  }
+
+  // Ask files-ready every READY_POLL_MS until the picked files are on the lecture server or one has a problem; null when
+  // the dialog stopped waiting (Cancel aborts it as it aborts an upload).
+  async function waitForPicked(id: string): Promise<"go" | ReadyProblem | null> {
+    abortInflightUploads();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    try {
+      for (;;) {
+        const step = readyStep(await filesReady(id));
+        if (controller.signal.aborted) return null;
+        if (step !== "wait") return step;
+        await new Promise((r) => setTimeout(r, READY_POLL_MS));
+        if (controller.signal.aborted) return null;
+      }
     } finally {
       if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
     }
@@ -237,12 +298,15 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     setFailedUpload(null);
     // After a failed upload, "Try again" reuses the already-created job —
     // the upload tokens live 6 h, so the same URLs still work.
-    const priorJob = phase === "error" ? created : null;
+    // …while the cards still fit it: a picked file swapped since then needs a new project, and the old one goes.
+    const priorJob = phase === "error" && created && madeWith.current && jobFits(madeWith.current, slots) ? created : null;
+    if (phase === "error" && created && !priorJob) void deleteLecture(created.id).catch(() => undefined);
     try {
       let c = priorJob;
       if (!c) {
         setPhase("creating");
         c = await createLecture(name.trim() || "Untitled project", slots);
+        madeWith.current = slots;
         setCreated(c);
       }
 
@@ -260,9 +324,22 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         setVideoProgress(0);
         setPhase("creating");
         c = await createLecture(name.trim() || "Untitled project", slots);
+        madeWith.current = slots;
         setCreated(c);
         setPhase("uploading");
         await uploadFiles(c);
+      }
+
+      // A file picked from ClearCloud: wait until Claraity has it on the lecture server ("Getting files ready…").
+      if (phaseAfterUploads(slots) === "readying") {
+        setPhase("readying");
+        const step = await waitForPicked(c.id);
+        if (step === null) return;
+        if (step !== "go") {
+          setReadyProblem(step);
+          setPhase("idle");
+          return;
+        }
       }
 
       // Parity with iOS: confirm the slide region before processing. Kick
@@ -295,7 +372,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     const source: SlideSource = extractDeck ? "extract" : "upload";
     if (source === "upload" && deckIncomplete) {
       setDeckRejected(
-        `“${deck?.name}” didn't finish uploading — choose it again, or remove the deck to extract the slides from the recording.`,
+        `“${slotName(deck)}” didn't finish uploading — choose it again, or remove the deck to extract the slides from the recording.`,
       );
       return;
     }
@@ -347,7 +424,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     abortInflightUploads();
     const controller = new AbortController();
     uploadAbortRef.current = controller;
-    setDeck(file);
+    setDeck({ fresh: file });
     setDeckRejected(null);
     setDeckNote(null);
     setDeckProgress(0);
@@ -355,7 +432,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     setPhase("starting");
     try {
       await uploadFile(
-        created.pdfUploadUrl,
+        created.pdfUploadUrl ?? "",
         file,
         (loaded, total) => {
           if (!controller.signal.aborted) setDeckProgress(total ? loaded / total : 0);
@@ -376,19 +453,36 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   }
 
   function dropDeckAndExtract() {
+    setDeckNote(deckRemovedNote(deck)); // a picked deck stays in ClearCloud
     setDeck(null);
     setDeckRejected(null);
     setDeckIncomplete(false);
-    setDeckNote("Deck removed. Confirm the slide region, and the deck will be reconstructed from the recording.");
   }
 
   // Back out during the ROI step: best-effort delete the un-started job so
   // it doesn't linger in My Library, then close + reset.
   async function cancelFromRoi() {
+    onOpenChange(false);
+    await discardProject();
+  }
+
+  // A picked file's problem: this project goes (as cancelFromRoi), and the
+  // form comes back with that card empty.
+  async function chooseAnother(slot: ReadyProblem["slot"]) {
+    if (slot === "video") setVideo(null);
+    else setDeck(null);
+    await discardProject();
+  }
+
+  // Reset to the form and best-effort delete the un-started project, so it
+  // doesn't linger in My Library (or keep a picked file's place, 2p §4.2).
+  async function discardProject() {
     abortInflightUploads();
     const id = created?.id;
     setPhase("idle");
     setCreated(null);
+    madeWith.current = null;
+    setReadyProblem(null);
     setSuggestion(null);
     setError(null);
     setFailedUpload(null);
@@ -397,7 +491,6 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     setDeckIncomplete(false);
     setDeckProgress(0);
     setVideoProgress(0);
-    onOpenChange(false);
     if (id) {
       try {
         await deleteLecture(id);
@@ -409,184 +502,217 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
 
   function handleOpenChange(next: boolean) {
     if (locked && !next) return;
+    // Leaving with a project made but not started (an upload that failed, a picked file's problem): it goes.
+    if (!next && created && phase !== "done") void discardProject();
     onOpenChange(next);
   }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className={cn(inRoi && "sm:max-w-2xl")}>
-        <DialogHeader>
-          <DialogTitle>{inRoi ? "Confirm slide region" : "New project"}</DialogTitle>
-          {!inRoi && (
-            <DialogDescription>
-              Upload a recording and, optionally, its slide deck. Streamline aligns the
-              slides with the recording and generates notes for each one.
-            </DialogDescription>
-          )}
-        </DialogHeader>
-
-        {inRoi && video ? (
-          <>
-            {extractDeck && (
-              <Callout tone="info" icon={<Sparkles className="text-primary" />}>
-                The slide deck will be reconstructed from this region of the recording. For the best
-                result, frame it closely around the slides.
-              </Callout>
-            )}
-            {deckRejected && (
-              <Callout
-                tone="danger"
-                icon={<AlertCircle />}
-                action={
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => replaceDeckInputRef.current?.click()}
-                    >
-                      <FileText />
-                      Choose another deck…
-                    </Button>
-                    {/* h-auto and whitespace-normal: on a phone the line wraps inside the red box (R7) */}
-                    <Button type="button" size="sm" variant="ghost" className="h-auto whitespace-normal py-1.5 text-left" onClick={dropDeckAndExtract}>
-                      <Sparkles />
-                      Remove deck and use the recording instead
-                    </Button>
-                  </div>
-                }
-              >
-                {deckRejected}
-              </Callout>
-            )}
-            {deckRejected && (
-              <div className="hidden">
-                <input
-                  ref={replaceDeckInputRef}
-                  type="file"
-                  accept={DECK_ACCEPT}
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    e.target.value = "";
-                    if (f) void replaceDeck(f);
-                  }}
-                />
-              </div>
-            )}
-            {phase === "starting" && deck && deckProgress > 0 && deckProgress < 1 && (
-              <div className="space-y-1.5">
-                <p className="meta">
-                  Uploading {deck.name}… {Math.round(deckProgress * 100)}%
-                </p>
-                <Progress value={deckProgress * 100} label="Slide deck upload" />
-              </div>
-            )}
-            {deckNote && !deckRejected && phase === "roi" && (
-              <Callout tone="info" icon={<CheckCircle2 className="text-primary" />}>
-                {deckNote}
-              </Callout>
-            )}
-            <RoiConfirm
-              videoFile={video}
-              suggestion={suggestion}
-              detecting={detecting}
-              busy={phase === "starting"}
-              error={error}
-              onConfirm={(roi) => finishStart(roi)}
-              onCancel={cancelFromRoi}
-            />
-          </>
+        {picking ? (
+          <ClearCloudPicker kind={picking} title={pickerTitle(picking)} onBack={() => setPicking(null)} onPick={onPicked} />
         ) : (
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="np-name" className="text-sm font-medium">
-                Name
-              </label>
-              <Input
-                id="np-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Renal physiology — week 12"
-                maxLength={200}
-                disabled={busy}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FileSelectCard
-                title="Recording"
-                hint="MP4 or MOV"
-                icon={<Video />}
-                accept="video/mp4,video/quicktime,video/*"
-                file={video}
-                onPick={setVideo}
-                progress={showUploadProgress ? videoProgress : null}
-                disabled={busy}
-              />
-              <FileSelectCard
-                title="Slide deck"
-                hint="Optional · PDF or PowerPoint"
-                icon={<FileText />}
-                accept={DECK_ACCEPT}
-                file={deck}
-                onPick={(f) => void pickDeck(f)}
-                onClear={() => void pickDeck(null)}
-                problem={deckPickError}
-                progress={showUploadProgress && deck ? deckProgress : null}
-                disabled={busy}
-              />
-            </div>
-
-            {extractDeck && (
-              <Callout
-                tone="info"
-                icon={<Sparkles className="text-primary" />}
-                title="Extract & Create Slide deck from the Video Recording"
-              >
-                If no deck is attached, Streamline reconstructs it from the slides presented in the
-                recording, excluding other on-screen content such as the desktop or browser windows.
-                The deck will be available as a PDF once processing is complete.
-              </Callout>
-            )}
-
-            {error && (
-              <Callout
-                tone="danger"
-                icon={<AlertCircle />}
-                title={failedUpload ? error : undefined}
-              >
-                {failedUpload ? (
-                  <>
-                    {failedUpload.kind === "video" ? "Recording" : "Slide deck"} &ldquo;
-                    {failedUpload.name}&rdquo; failed at {failedUpload.percent}% — Try again resumes
-                    with the same project.
-                  </>
-                ) : (
-                  error
-                )}
-              </Callout>
-            )}
-
-            <DialogFooter>
-              {phase === "idle" && !video && (
-                <p id="np-hint" className="text-xs text-muted-foreground sm:mr-auto">
-                  Add the recording to continue
-                </p>
+          <>
+            <DialogHeader>
+              <DialogTitle>{inRoi ? "Confirm slide region" : "New project"}</DialogTitle>
+              {!inRoi && (
+                <DialogDescription>
+                  Upload a recording and, optionally, its slide deck, or choose them from ClearCloud.
+                  Streamline aligns the slides with the recording and generates notes for each one.
+                </DialogDescription>
               )}
-              <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={busy}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitDisabled}
-                aria-describedby={phase === "idle" && !video ? "np-hint" : undefined}
-              >
-                {busy && <Loader2 className="animate-spin" />}
-                {buttonLabel(phase)}
-              </Button>
-            </DialogFooter>
-          </form>
+            </DialogHeader>
+
+            {inRoi && video ? (
+              <>
+                {extractDeck && (
+                  <Callout tone="info" icon={<Sparkles className="text-primary" />}>
+                    The slide deck will be reconstructed from this region of the recording. For the best
+                    result, frame it closely around the slides.
+                  </Callout>
+                )}
+                {deckRejected && (
+                  <Callout
+                    tone="danger"
+                    icon={<AlertCircle />}
+                    action={
+                      <div className="flex flex-wrap gap-2">
+                        {/* A deck picked from ClearCloud can only be removed (P4). */}
+                        {deckRefusalChoices(deck).includes("replace") && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => replaceDeckInputRef.current?.click()}
+                          >
+                            <FileText />
+                            Choose another deck…
+                          </Button>
+                        )}
+                        {/* h-auto and whitespace-normal: on a phone the line wraps inside the red box (R7) */}
+                        <Button type="button" size="sm" variant="ghost" className="h-auto whitespace-normal py-1.5 text-left" onClick={dropDeckAndExtract}>
+                          <Sparkles />
+                          Remove deck and use the recording instead
+                        </Button>
+                      </div>
+                    }
+                  >
+                    {deckRejected}
+                  </Callout>
+                )}
+                {deckRejected && (
+                  <div className="hidden">
+                    <input
+                      ref={replaceDeckInputRef}
+                      type="file"
+                      accept={DECK_ACCEPT}
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) void replaceDeck(f);
+                      }}
+                    />
+                  </div>
+                )}
+                {phase === "starting" && deck && deckProgress > 0 && deckProgress < 1 && (
+                  <div className="space-y-1.5">
+                    <p className="meta">
+                      Uploading {slotName(deck)}… {Math.round(deckProgress * 100)}%
+                    </p>
+                    <Progress value={deckProgress * 100} label="Slide deck upload" />
+                  </div>
+                )}
+                {deckNote && !deckRejected && phase === "roi" && (
+                  <Callout tone="info" icon={<CheckCircle2 className="text-primary" />}>
+                    {deckNote}
+                  </Callout>
+                )}
+                <RoiConfirm
+                  video={"fresh" in video ? video.fresh : pickedVideoUrl(video.picked.id)}
+                  suggestion={suggestion}
+                  detecting={detecting}
+                  busy={phase === "starting"}
+                  error={error}
+                  onConfirm={(roi) => finishStart(roi)}
+                  onCancel={cancelFromRoi}
+                />
+              </>
+            ) : (
+              <form onSubmit={onSubmit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="np-name" className="text-sm font-medium">
+                    Name
+                  </label>
+                  <Input
+                    id="np-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Renal physiology — week 12"
+                    maxLength={200}
+                    disabled={busy}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <FileSelectCard
+                    title="Recording"
+                    hint="MP4 or MOV"
+                    icon={<Video />}
+                    accept="video/mp4,video/quicktime,video/*"
+                    slot={video}
+                    onPick={(f) => {
+                      slotChanged();
+                      setVideo(f ? { fresh: f } : null);
+                    }}
+                    onFromClearCloud={() => setPicking("video")}
+                    progress={showUploadProgress && video && "fresh" in video ? videoProgress : null}
+                    readying={phase === "uploading" || phase === "readying"}
+                    disabled={busy}
+                  />
+                  <FileSelectCard
+                    title="Slide deck"
+                    hint="Optional · PDF or PowerPoint"
+                    icon={<FileText />}
+                    accept={DECK_ACCEPT}
+                    slot={deck}
+                    onPick={(f) => void pickDeck(f)}
+                    onClear={() => void pickDeck(null)}
+                    onFromClearCloud={() => setPicking("deck")}
+                    problem={deckPickError}
+                    progress={showUploadProgress && deck && "fresh" in deck ? deckProgress : null}
+                    readying={phase === "uploading" || phase === "readying"}
+                    disabled={busy}
+                  />
+                </div>
+
+                {extractDeck && (
+                  <Callout
+                    tone="info"
+                    icon={<Sparkles className="text-primary" />}
+                    title="Extract & Create Slide deck from the Video Recording"
+                  >
+                    If no deck is attached, Streamline reconstructs it from the slides presented in the
+                    recording, excluding other on-screen content such as the desktop or browser windows.
+                    The deck will be available as a PDF once processing is complete.
+                  </Callout>
+                )}
+
+                {readyProblem && (
+                  <Callout
+                    tone="danger"
+                    icon={<AlertCircle />}
+                    action={
+                      <Button type="button" size="sm" variant="outline" onClick={() => void chooseAnother(readyProblem.slot)}>
+                        {readyProblem.slot === "video" ? <Video /> : <FileText />}
+                        {readyProblem.action}
+                      </Button>
+                    }
+                  >
+                    {readyProblem.line}
+                  </Callout>
+                )}
+
+                {error && (
+                  <Callout
+                    tone="danger"
+                    icon={<AlertCircle />}
+                    title={failedUpload ? error : undefined}
+                  >
+                    {failedUpload ? (
+                      <>
+                        {failedUpload.kind === "video" ? "Recording" : "Slide deck"} &ldquo;
+                        {failedUpload.name}&rdquo; failed at {failedUpload.percent}% — Try again resumes
+                        with the same project.
+                      </>
+                    ) : (
+                      error
+                    )}
+                  </Callout>
+                )}
+
+                <DialogFooter>
+                  {phase === "idle" && !video && (
+                    <p id="np-hint" className="text-xs text-muted-foreground sm:mr-auto">
+                      Add the recording to continue
+                    </p>
+                  )}
+                  <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={busy}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={submitDisabled}
+                    aria-describedby={phase === "idle" && !video ? "np-hint" : undefined}
+                  >
+                    {busy && <Loader2 className="animate-spin" />}
+                    {buttonLabel(phase)}
+                  </Button>
+                </DialogFooter>
+              </form>
+            )}
+          </>
         )}
       </DialogContent>
     </Dialog>
@@ -600,11 +726,13 @@ function FileSelectCard({
   hint,
   icon,
   accept,
-  file,
+  slot,
   onPick,
   onClear,
+  onFromClearCloud,
   problem,
   progress,
+  readying,
   disabled,
 }: {
   title: string;
@@ -612,8 +740,12 @@ function FileSelectCard({
   hint: string;
   icon: React.ReactNode;
   accept: string;
-  file: File | null;
+  slot: Slot;
   onPick: (f: File | null) => void;
+  /** Opens the picker step for this card (slice 2p). */
+  onFromClearCloud: () => void;
+  /** A picked file is being readied by Claraity: the card says so. */
+  readying: boolean;
   /** When given, a picked file gets a remove button (optional inputs). */
   onClear?: () => void;
   /** Why the last pick was refused, shown on the card. */
@@ -627,96 +759,123 @@ function FileSelectCard({
   const titleId = useId();
   const detailId = useId();
   const problemId = useId();
+  const file = slot && "fresh" in slot ? slot.fresh : null;
+  const picked = slot && "picked" in slot ? slot.picked : null;
   return (
-    // The remove button sits OUTSIDE the <label>: inside it, a <button> would
-    // become the label's labeled control and every click on the card would
-    // "remove" instead of opening the file picker.
-    <div className="relative h-full">
-      <label
-        className={cn(
-          "group relative flex h-full min-h-36 cursor-pointer flex-col items-center justify-center gap-2",
-          "overflow-hidden rounded-xl border border-dashed px-5 py-6 text-center transition-colors",
-          // The input is visually hidden but focusable: show its focus on the card.
-          "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card",
-          problem
-            ? "border-destructive/50 bg-destructive/5"
-            : file
-              ? "border-solid border-primary/60 bg-primary/5"
-              : "border-border bg-muted/40 hover:border-primary/50 hover:bg-primary/5",
-          disabled && "pointer-events-none opacity-60",
-        )}
-      >
-        {file && !problem && !onClear && (
-          <CheckCircle2 aria-hidden className="absolute right-2.5 top-2.5 size-4 text-primary" />
-        )}
-        <span
-          aria-hidden
-          className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-6"
+    // The remove button and the ClearCloud one sit OUTSIDE the <label>: inside
+    // it, a <button> would become the label's labeled control and every click
+    // on the card would press it instead of opening the file picker.
+    <div className="flex h-full min-w-0 flex-col gap-2">
+      <div className="relative flex-1">
+        <label
+          className={cn(
+            "group relative flex h-full min-h-36 cursor-pointer flex-col items-center justify-center gap-2",
+            "overflow-hidden rounded-xl border border-dashed px-5 py-6 text-center transition-colors",
+            // The input is visually hidden but focusable: show its focus on the card.
+            "focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-card",
+            problem
+              ? "border-destructive/50 bg-destructive/5"
+              : slot
+                ? "border-solid border-primary/60 bg-primary/5"
+                : "border-border bg-muted/40 hover:border-primary/50 hover:bg-primary/5",
+            disabled && "pointer-events-none opacity-60",
+          )}
         >
-          {icon}
-        </span>
-        <span id={titleId} className="text-sm font-semibold text-foreground">
-          {title}
-        </span>
-        {file ? (
-          <span id={detailId} className="line-clamp-1 max-w-full text-xs text-muted-foreground">
-            <span className="text-foreground">{file.name}</span>
-            <span className="tabular-nums"> · {sized(file.size)}</span>
+          {slot && !problem && !onClear && (
+            <CheckCircle2 aria-hidden className="absolute right-2.5 top-2.5 size-4 text-primary" />
+          )}
+          <span
+            aria-hidden
+            className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary [&_svg]:size-6"
+          >
+            {icon}
           </span>
-        ) : (
-          <span id={detailId} className="meta">
-            {hint}
+          <span id={titleId} className="text-sm font-semibold text-foreground">
+            {title}
           </span>
-        )}
-        {problem && (
-          <span id={problemId} role="alert" className="text-xs text-destructive-text">
-            {problem}
-          </span>
-        )}
+          {slot ? (
+            // The name, then ClearCloud's size words (a fresh file) or its label (a picked one).
+            <span id={detailId} className="flex max-w-full flex-col items-center gap-0.5">
+              <span className="max-w-full truncate text-[13px] text-foreground">{slotName(slot)}</span>
+              {picked ? (
+                <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{picked.label}</span>
+              ) : (
+                file && <span className="max-w-full truncate text-xs text-muted-foreground tabular-nums">{sized(file.size)}</span>
+              )}
+            </span>
+          ) : (
+            <span id={detailId} className="meta">
+              {hint}
+            </span>
+          )}
+          {picked && readying && (
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Loader2 aria-hidden className="size-3.5 animate-spin" />
+              Getting ready…
+            </span>
+          )}
+          {problem && (
+            <span id={problemId} role="alert" className="text-xs text-destructive-text">
+              {problem}
+            </span>
+          )}
 
-        {progress !== null && (
-          <Progress
-            className="absolute inset-x-0 bottom-0 h-1 rounded-none"
-            value={progress * 100}
-            label={`${title} upload`}
+          {progress !== null && (
+            <Progress
+              className="absolute inset-x-0 bottom-0 h-1 rounded-none"
+              value={progress * 100}
+              label={`${title} upload`}
+            />
+          )}
+
+          {/* sr-only, not display:none, so the card can be reached and opened
+              from the keyboard (Tab, then Enter/Space); the ring above shows
+              its focus. */}
+          <input
+            ref={inputRef}
+            type="file"
+            accept={accept}
+            className="sr-only"
+            aria-labelledby={titleId}
+            aria-describedby={problem ? `${detailId} ${problemId}` : detailId}
+            onChange={(e) => {
+              onPick(e.target.files?.[0] ?? null);
+              // Reset so picking the same file again (after removing it, or
+              // after a rejected pick) still fires onChange.
+              e.target.value = "";
+            }}
+            disabled={disabled}
           />
+        </label>
+        {slot && onClear && !disabled && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Remove ${slotName(slot)}`}
+            className="absolute right-2 top-2 text-muted-foreground"
+            onClick={() => {
+              onClear();
+              // The button unmounts with the file: keep keyboard focus on the card.
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+          >
+            <X />
+          </Button>
         )}
-
-        {/* sr-only, not display:none, so the card can be reached and opened
-            from the keyboard (Tab, then Enter/Space); the ring above shows
-            its focus. */}
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          className="sr-only"
-          aria-labelledby={titleId}
-          aria-describedby={problem ? `${detailId} ${problemId}` : detailId}
-          onChange={(e) => {
-            onPick(e.target.files?.[0] ?? null);
-            // Reset so picking the same file again (after removing it, or
-            // after a rejected pick) still fires onChange.
-            e.target.value = "";
-          }}
-          disabled={disabled}
-        />
-      </label>
-      {file && onClear && !disabled && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Remove ${file.name}`}
-          className="absolute right-2 top-2 text-muted-foreground"
-          onClick={() => {
-            onClear();
-            // The button unmounts with the file: keep keyboard focus on the card.
-            requestAnimationFrame(() => inputRef.current?.focus());
-          }}
-        >
-          <X />
-        </Button>
-      )}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="self-center"
+        aria-label={`${title} from ClearCloud`}
+        onClick={onFromClearCloud}
+        disabled={disabled}
+      >
+        <Cloud />
+        From ClearCloud
+      </Button>
     </div>
   );
 }

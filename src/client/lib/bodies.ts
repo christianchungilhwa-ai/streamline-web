@@ -14,6 +14,16 @@ export type Phase = "idle" | "creating" | "uploading" | "readying" | "roi" | "st
 const freshOf = (s: Slot | undefined) => (s && "fresh" in s ? s.fresh : null);
 const pickedOf = (s: Slot | undefined) => (s && "picked" in s ? s.picked : null);
 
+/** A card's file name: the fresh file's own, or the picked file's ClearCloud name. */
+export const slotName = (s: Slot): string | null => (s ? ("fresh" in s ? s.fresh.name : s.picked.name) : null);
+
+/** Whether a project made from `made` still fits `now` (Try again keeps it): the same picked ids, as create sent them. */
+export function jobFits(made: Slots, now: Slots): boolean {
+  const a = createBody("", made);
+  const b = createBody("", now);
+  return a.videoId === b.videoId && a.slidesSourceId === b.slidesSourceId;
+}
+
 /** No deck: the server builds the slides from the recording. */
 export const slideSourceFor = (s: Slots): SlideSource => (s.deck ? "upload" : "extract");
 
