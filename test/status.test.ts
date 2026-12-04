@@ -17,7 +17,7 @@ test("“Not started”, neutral, no spinner, only while it is uploading and Cla
 test("the viewer's words for it (proposed on the sheet, the lead's decision)", () => {
   assert.deepEqual(NOT_STARTED, {
     title: "This project wasn't started",
-    line: "Delete it in My Library, then make it again. Its files are still in ClearCloud.",
+    line: "Delete it in My Library, then make it again. Its video stays in your ClearCloud files.", // deleteLine.ts's own words (W2c-3)
   });
 });
 

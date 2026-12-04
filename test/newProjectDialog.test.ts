@@ -114,12 +114,15 @@ test("Escape while picking is Back, and Back or a choice puts focus on that card
 });
 
 test("leaving the page stops the wait: nothing runs on into the region step's suggestion (W2b-3)", () => {
-  assert.match(dialog, /useEffect\(\(\) => \(\) => abortInflightUploads\(\), \[\]\);/);
+  assert.match(dialog, /useEffect\(\s*\(\) => \(\) => \{\s*left\.current = true;\s*abortInflightUploads\(\);\s*\},\s*\[\],?\s*\);/);
+  // a create still in flight when the page goes stops after it: its project goes, nothing is uploaded (W2c nit)
+  assert.match(dialog, /if \(left\.current\) \{\s*void deleteLecture\(c\.id\)\.catch\(\(\) => undefined\);\s*return;\s*\}/);
 });
 
 test("one info box after a picked deck is removed (W2b-6), and the readying words are announced (W2b nit)", () => {
   assert.match(dialog, /\{extractDeck && !deckNote && \(/);
-  assert.match(card, /<span role="status" className="inline-flex items-center gap-1\.5 text-xs text-muted-foreground">/);
+  // mounted while a picked file is on the card, filled only while it is readied, so the change is announced (W2c nit)
+  assert.match(card, /\{picked && \(\s*<span role="status" className="inline-flex items-center gap-1\.5 text-xs text-muted-foreground">\s*\{readying && \(/);
 });
 
 test("the picker's rows keep a focus ring, its list merges Claraity's search past 500, and its Try again starts the search over (W2b-7, -8)", () => {
@@ -131,4 +134,18 @@ test("the picker's rows keep a focus ring, its list merges Claraity's search pas
 test("the region step lets go of a picked recording's request when it closes (W2b nit)", () => {
   const roi = read("components/RoiConfirm.tsx");
   assert.match(roi, /el\.removeAttribute\("src"\);\s*el\.load\(\);/);
+});
+
+// The lead's W2c calls.
+test("a swapped computer file is uploaded again: a changed card forgets which project's uploads were done (W2c-2)", () => {
+  const changed = dialog.slice(dialog.indexOf("function slotChanged"), dialog.indexOf("\n  }\n", dialog.indexOf("function slotChanged")));
+  assert.match(changed, /^function slotChanged\(\) \{\s*uploadedFor\.current = null;/);
+});
+
+test("a project gone under the dialog (404) is dropped, so Try again makes a new one instead of asking for it again (W2c-2)", () => {
+  assert.match(dialog, /if \(e instanceof ApiError && e\.status === 404\) \{\s*made = null;\s*setCreated\(null\);\s*madeWith\.current = null;\s*uploadedFor\.current = null;\s*\}/);
+});
+
+test("after a retry's old project is deleted, nothing still names it (W2c nit)", () => {
+  assert.match(dialog, /await deleteLecture\(priorJob\.id\)\.catch\(\(\) => undefined\);\s*made = null;\s*setCreated\(null\);\s*madeWith\.current = null;\s*setPhase\("creating"\);/);
 });

@@ -63,13 +63,25 @@ test("past 500, a search shows the newest rows that match at once, before Clarai
 });
 
 test("past 500, Claraity's answer for the same words is merged in, each file once, newest first", () => {
-  const older = { state: "loaded" as const, list: { files: [at("n1", "Renal week 12 slides", 26), at("o1", "Renal week 2 slides", 1)], more: false } };
+  const older = { state: "loaded" as const, list: { files: [at("o1", "Renal week 2 slides", 1), at("n1", "Renal week 12 slides", 26)], more: false } };
   assert.deepEqual(ids(pickerLoad(cut, { q: "renal", load: older }, "renal")), ["n1", "o1"]);
+  // the cap's line goes once Claraity's search answers in full, and stays while it hasn't
+  const merged = pickerLoad(cut, { q: "renal", load: older }, "renal");
+  assert.equal(merged.state === "loaded" && merged.list.more, false);
+  const pending = pickerLoad(cut, null, "renal");
+  assert.equal(pending.state === "loaded" && pending.list.more, true);
 });
 
 test("past 500, an answer for older words is left out (a stale q)", () => {
   const stale = { state: "loaded" as const, list: { files: [at("o2", "Pharm review", 1)], more: false } };
   assert.deepEqual(ids(pickerLoad(cut, { q: "pharm", load: stale }, "pharm f")), ["n2"]);
+});
+
+test("past 500, with no row here that matches and Claraity's answer still to come: loading, not “No files match” (W2c-1)", () => {
+  assert.deepEqual(pickerLoad(cut, null, "anatomy"), { state: "loading" });
+  const older = { state: "loaded" as const, list: { files: [at("o1", "Renal week 2 slides", 1)], more: false } };
+  assert.deepEqual(pickerLoad(cut, { q: "renal", load: older }, "anatomy"), { state: "loading" }); // an answer for other words
+  assert.deepEqual(pickerLoad(cut, { q: "anatomy", load: { state: "loaded", list: { files: [], more: false } } }, "anatomy").state, "loaded");
 });
 
 test("past 500, a failed search keeps the rows that match; with none it offers Try again", () => {
