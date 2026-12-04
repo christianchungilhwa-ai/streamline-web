@@ -546,7 +546,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className={cn(inRoi && "sm:max-w-2xl")}
-        onEscapeKeyDown={(e) => {
+        onEscapeKeyDown={(e: KeyboardEvent) => {
           if (picking) {
             e.preventDefault();
             backFromPicker(picking);
