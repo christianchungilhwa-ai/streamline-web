@@ -217,6 +217,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   // A card changed. With nothing made yet, create's refusal no longer describes the cards (W2b-1). After a picked file's
   // problem the project no longer fits them: it goes, as the problem's own button does, and the broken card with it.
   function slotChanged() {
+    uploadedFor.current = null; // a swapped computer file must be uploaded again (W2c-2)
     if (!created) setError(null);
     if (readyProblem) {
       if (readyProblem.slot === "video") setVideo(null);
@@ -325,6 +326,11 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       if (!c) {
         setPhase("creating");
         c = await createLecture(name.trim() || "Untitled project", slots);
+        // The page went while create ran: nobody will use this project (W2c nit).
+        if (left.current) {
+          void deleteLecture(c.id).catch(() => undefined);
+          return;
+        }
         madeWith.current = slots;
         made = c;
         setCreated(c);
@@ -348,6 +354,9 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
           setVideoProgress(0);
           // The old project goes first, so it doesn't hold one of the three places for picked files.
           await deleteLecture(priorJob.id).catch(() => undefined);
+          made = null;
+          setCreated(null);
+          madeWith.current = null;
           setPhase("creating");
           c = await createLecture(name.trim() || "Untitled project", slots);
           madeWith.current = slots;
@@ -388,6 +397,13 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
       const msg = isUploadAborted(e)
         ? "Upload failed — see details below."
         : dialogMessage(e, friendlyError);
+      // The project is gone under the dialog: forget it, so Try again makes a new one (W2c-2).
+      if (e instanceof ApiError && e.status === 404) {
+        made = null;
+        setCreated(null);
+        madeWith.current = null;
+        uploadedFor.current = null;
+      }
       setError(msg);
       setPhase(phaseAfterFailure(made !== null));
     }
@@ -540,7 +556,14 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
 
   // Leaving the page (browser Back) stops an upload or the wait: nothing runs on into the region step's suggestion,
   // a paid vision call (W2b-3).
-  useEffect(() => () => abortInflightUploads(), []);
+  const left = useRef(false);
+  useEffect(
+    () => () => {
+      left.current = true;
+      abortInflightUploads();
+    },
+    [],
+  );
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -862,10 +885,15 @@ function FileSelectCard({
               {hint}
             </span>
           )}
-          {picked && readying && (
+          {/* Mounted while a picked file is on the card, filled while it is readied, so the change is announced. */}
+          {picked && (
             <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Loader2 aria-hidden className="size-3.5 animate-spin" />
-              Getting ready…
+              {readying && (
+                <>
+                  <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                  Getting ready…
+                </>
+              )}
             </span>
           )}
           {problem && (

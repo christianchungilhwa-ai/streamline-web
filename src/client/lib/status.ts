@@ -133,5 +133,6 @@ export function stepLabel(step: string | undefined | null): string {
 /** The viewer's words for such a project: it can't be started from here, nor from My Library. */
 export const NOT_STARTED = {
   title: "This project wasn't started",
-  line: "Delete it in My Library, then make it again. Its files are still in ClearCloud.",
+  // deleteLine's own words for a project that never finished: true whatever its deck was (W2c-3).
+  line: "Delete it in My Library, then make it again. Its video stays in your ClearCloud files.",
 };

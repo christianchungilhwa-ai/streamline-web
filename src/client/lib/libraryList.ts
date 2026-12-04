@@ -168,6 +168,8 @@ export function pickerLoad(base: PickerLoad, searched: { q: string; load: Picker
   if (base.state !== "loaded" || !base.list.more || !want) return base;
   const answer = searched?.q === want ? searched.load : null;
   const mine = matching(base.list.files, want);
+  // Nothing here yet, and Claraity still to answer: loading, not "No files match" (W2c-1).
+  if (!answer && !mine.length) return { state: "loading" };
   if (answer?.state === "failed" && !mine.length) return answer;
   const theirs = answer?.state === "loaded" ? answer.list.files : [];
   const seen = new Set<string>();
