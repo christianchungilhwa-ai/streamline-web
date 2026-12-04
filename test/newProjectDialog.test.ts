@@ -108,7 +108,7 @@ test("closing deletes a project made but not started, and leaves the picker (W2b
 });
 
 test("Escape while picking is Back, and Back or a choice puts focus on that card's “From ClearCloud” (W2b-4, -5)", () => {
-  assert.match(dialog, /onEscapeKeyDown=\{\(e\) => \{\s*if \(picking\) \{\s*e\.preventDefault\(\);\s*backFromPicker\(picking\);/);
+  assert.match(dialog, /onEscapeKeyDown=\{\(e(: KeyboardEvent)?\) => \{\s*if \(picking\) \{\s*e\.preventDefault\(\);\s*backFromPicker\(picking\);/);
   assert.match(dialog, /requestAnimationFrame\(\(\) => \(kind === "video" \? fromVideoRef : fromDeckRef\)\.current\?\.focus\(\)\);/);
   assert.match(dialog, /onBack=\{\(\) => backFromPicker\(picking\)\}/);
 });
