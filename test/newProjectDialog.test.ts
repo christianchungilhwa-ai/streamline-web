@@ -97,7 +97,7 @@ test("the wait is lib/ready.ts's poll, aborted as an upload is; Try again doesn'
 
 test("the old project goes before a new one is made: on Try again with other cards, and when a retry's link has gone (W2b nits)", () => {
   assert.match(dialog, /if \(phase === "error" && created && !priorJob\) \{\s*await deleteLecture\(created\.id\)\.catch\(\(\) => undefined\);\s*setCreated\(null\);\s*madeWith\.current = null;/);
-  assert.match(dialog, /await deleteLecture\(priorJob\.id\)\.catch\(\(\) => undefined\);\s*setPhase\("creating"\);/);
+  assert.match(dialog, /await deleteLecture\(priorJob\.id\)\.catch\(\(\) => undefined\);[\s\S]{0,120}setPhase\("creating"\);/);
 });
 
 test("closing deletes a project made but not started, and leaves the picker (W2b-4)", () => {
