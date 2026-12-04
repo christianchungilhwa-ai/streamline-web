@@ -82,7 +82,12 @@ export function startBody(roi?: ROIRegion, slideSource?: SlideSource, slots: Par
   return Object.keys(body).length ? body : undefined;
 }
 
-// Stubs for the tests-first commit (the lead's W2 calls); the code commit writes them.
-export const isBusy = (_p: Phase): boolean => false;
-export const canCancel = (_p: Phase): boolean => false;
-export const phaseAfterCreate = (_s: Slots): Phase => "uploading";
+/** The steps that run on their own: the dialog stays open, its fields and cards wait. */
+export const isBusy = (p: Phase): boolean => p === "creating" || p === "uploading" || p === "readying" || p === "starting";
+
+/** Whether the form's Cancel works: always but while busy, and while files are being readied too, a wait that may be
+ *  long (a full lecture server), so it has a way out (the lead's W2 call). */
+export const canCancel = (p: Phase): boolean => !isBusy(p) || p === "readying";
+
+/** After create: upload when a fresh file does; otherwise straight to the wait for a picked file, or the region step. */
+export const phaseAfterCreate = (s: Slots): Phase => (uploadsFor(s).length ? "uploading" : phaseAfterUploads(s));

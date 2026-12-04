@@ -1,7 +1,9 @@
 // The picker's rows and a card's label (slice 2p brief rev 2 §6 W1): what Claraity's /api/streamline/library answers,
-// in ClearCloud's own words. sized, lengthWords, shortDay and fold are copies of ClearCloud's (src/shared/storageSize.ts,
-// clearcloud/videoFiles.ts, clearcloud/listParts.tsx), pinned to its values in test/libraryList.test.ts. The picker step's
-// view of each answer and search is here too (test/picker.test.ts): node runs these files without resolving imports.
+// in ClearCloud's own words. sized, lengthWords and shortDay are copies of ClearCloud's (src/shared/storageSize.ts,
+// clearcloud/videoFiles.ts, clearcloud/listParts.tsx); the search is My Files' (studyboard/boardItems.ts: fold,
+// searchTerms, nameMatches and its Korean steps), since the picker lists My Files' files (the lead's W2 call). Each is
+// pinned to ClearCloud's values in test/libraryList.test.ts. The picker step's view of each answer and search is here
+// too (test/picker.test.ts): node runs these files without resolving imports.
 
 /** One file the picker lists: a recording (its length) or a PDF (its pages). */
 export interface LibraryFile {
@@ -50,19 +52,80 @@ export function shortDay(iso: string): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
-/** A name as search compares it: accents dropped, letters composed (a Mac's names come decomposed), lower case. */
-export const fold = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase();
+// ---- My Files' search (boardItems.ts, copied as it is) ----
+
+/** A name or a search as My Files compares them: compatibility letters (full-width, ligatures) and accents taken apart,
+ *  the accents dropped, lower case. */
+export const fold = (s: string) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
+
+/** The words typed, folded. */
+export function searchTerms(query: string): string[] {
+  return fold(query).split(/\s+/).filter(Boolean);
+}
+
+// A Korean input method builds each syllable in the field as it is typed, and the steps on the way aren't always the
+// start of the finished syllable (어휘 shows 어, then 엏, then 어후; 닭 passes through 달). So the last syllable of the
+// last word typed is matched by the keys that made it: a syllable folds to its letters (NFKD) and each letter to the
+// keys typed for it, a final consonant to the same key as a first one, a double vowel or consonant to its two keys.
+const L_KEYS = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"; // U+1100..U+1112, a syllable's first consonant
+const V_KEYS = ["ㅏ", "ㅐ", "ㅑ", "ㅒ", "ㅓ", "ㅔ", "ㅕ", "ㅖ", "ㅗ", "ㅗㅏ", "ㅗㅐ", "ㅗㅣ", "ㅛ", "ㅜ", "ㅜㅓ", "ㅜㅔ", "ㅜㅣ", "ㅠ", "ㅡ", "ㅡㅣ", "ㅣ"]; // U+1161..U+1175
+const T_KEYS = ["ㄱ", "ㄲ", "ㄱㅅ", "ㄴ", "ㄴㅈ", "ㄴㅎ", "ㄷ", "ㄹ", "ㄹㄱ", "ㄹㅁ", "ㄹㅂ", "ㄹㅅ", "ㄹㅌ", "ㄹㅍ", "ㄹㅎ", "ㅁ", "ㅂ", "ㅂㅅ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]; // U+11A8..U+11C2, its last
+const isLead = (ch: string | undefined) => !!ch && ch >= "\u1100" && ch <= "\u1112";
+function keysOf(ch: string): string | null {
+  const c = ch.charCodeAt(0);
+  if (c >= 0x1100 && c <= 0x1112) return L_KEYS[c - 0x1100]!;
+  if (c >= 0x1161 && c <= 0x1175) return V_KEYS[c - 0x1161]!;
+  if (c >= 0x11a8 && c <= 0x11c2) return T_KEYS[c - 0x11a8]!;
+  return null;
+}
+
+/** Whether a term is in a folded name: as typed, or, for the last word typed (`partial`), its last Korean syllable on
+ *  its way to one of the name's. */
+function hasTermIn(folded: string, term: string, partial: boolean): boolean {
+  if (folded.includes(term)) return true;
+  if (!partial) return false;
+  let k = term.length - 1;
+  while (k >= 0 && !isLead(term[k])) k--;
+  if (k < 0) return false;
+  let want = "";
+  for (const ch of term.slice(k)) {
+    const keys = keysOf(ch);
+    if (keys === null) return false;
+    want += keys;
+  }
+  const head = term.slice(0, k);
+  for (let at = folded.indexOf(head); at >= 0 && at + head.length < folded.length; at = folded.indexOf(head, at + 1)) {
+    let i = at + head.length;
+    if (!isLead(folded[i])) continue;
+    let got = "";
+    while (got.length < want.length && i < folded.length) {
+      const keys = keysOf(folded[i]!);
+      if (keys === null) break;
+      got += keys;
+      i++;
+    }
+    if (got.startsWith(want)) return true;
+  }
+  return false;
+}
+
+/** Every word typed must appear in the name, in any order; the last word's last Korean syllable may still be being
+ *  typed. */
+export function nameMatches(name: string, terms: string[]): boolean {
+  const folded = fold(name);
+  return terms.every((t, i) => hasTermIn(folded, t, i === terms.length - 1));
+}
 
 /** A file's label: "1.1 GB · 48 min · Nov 28", "4.2 MB · 31 pages · Nov 26". */
 export function fileLabel(f: LibraryFile): string {
-  const pages = f.pageCount ? `${f.pageCount} ${f.pageCount === 1 ? "page" : "pages"}` : null;
+  const pages = f.pageCount != null ? `${f.pageCount} ${f.pageCount === 1 ? "page" : "pages"}` : null;
   return [sized(f.sizeBytes), pages ?? lengthWords(f.durationSeconds ?? null), shortDay(f.createdAt)].filter(Boolean).join(" · ");
 }
 
-/** The files whose name holds `q`, both sides folded; every file for an empty search. */
+/** The files My Files' search finds for `q`; every file for an empty search. */
 export function matching<T extends { name: string }>(files: T[], q: string): T[] {
-  const want = fold(q.trim());
-  return want ? files.filter((f) => fold(f.name).includes(want)) : files;
+  const terms = searchTerms(q);
+  return terms.length ? files.filter((f) => nameMatches(f.name, terms)) : files;
 }
 
 // ---- The picker step (slice 2p §6 W2, §7) ----
@@ -92,10 +155,6 @@ export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body:
   const want = q.trim();
   const rows = matching(files, want);
   if (!want && !rows.length) return { body: { show: "empty", line: kind === "video" ? "No videos in ClearCloud yet." : "No PDFs in ClearCloud yet." }, footers };
-  if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers };
+  if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers: [] };
   return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f) })) }, footers };
 }
-
-// Stubs for the tests-first commit (the lead's W2 call: My Files' search); the code commit writes them.
-export const searchTerms = (q: string): string[] => [q];
-export const nameMatches = (_name: string, _terms: string[]): boolean => false;

@@ -29,7 +29,7 @@ import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
 import { deckRefusal, deckRefusalChoices, deckRemovedNote, dialogMessage } from "@/lib/startRefusal";
 import { friendlyError } from "@/lib/errors";
-import { buttonLabel, jobFits, phaseAfterUploads, slotName, uploadsFor, type Phase, type Slot, type Slots } from "@/lib/bodies";
+import { buttonLabel, canCancel, isBusy, jobFits, phaseAfterCreate, phaseAfterUploads, slotName, uploadsFor, type Phase, type Slot, type Slots } from "@/lib/bodies";
 import { pickerTitle, sized, type PickerRow, type PickKind } from "@/lib/libraryList";
 import { READY_POLL_MS, readyStep, type ReadyProblem } from "@/lib/ready";
 import { ClearCloudPicker } from "@/components/ClearCloudPicker";
@@ -145,7 +145,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   const pickSeq = useRef(0);
   const [checkingDeck, setCheckingDeck] = useState(false);
 
-  const busy = phase === "creating" || phase === "uploading" || phase === "readying" || phase === "starting";
+  const busy = isBusy(phase);
   // Once the job exists on the server, only leave via explicit buttons.
   const locked = busy || phase === "roi";
   // "error" stays submittable — that's the in-place "Try again".
@@ -310,24 +310,28 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         setCreated(c);
       }
 
-      setPhase("uploading");
-      try {
-        await uploadFiles(c);
-      } catch (err) {
-        // Only when the RETRY itself fails because the job/token is gone
-        // server-side do we fall back to a fresh job and upload there
-        // instead. An expired upload token surfaces as 401/403 (the HMAC
-        // gate rejects before any 404 could), a deleted job as 404.
-        if (!(priorJob && err instanceof ApiError && [401, 403, 404].includes(err.status))) throw err;
-        setFailedUpload(null);
-        setDeckProgress(0);
-        setVideoProgress(0);
-        setPhase("creating");
-        c = await createLecture(name.trim() || "Untitled project", slots);
-        madeWith.current = slots;
-        setCreated(c);
+      // Only fresh files upload; with none the dialog goes straight to the wait or the region step.
+      const next = phaseAfterCreate(slots);
+      if (next === "uploading") {
         setPhase("uploading");
-        await uploadFiles(c);
+        try {
+          await uploadFiles(c);
+        } catch (err) {
+          // Only when the RETRY itself fails because the job/token is gone
+          // server-side do we fall back to a fresh job and upload there
+          // instead. An expired upload token surfaces as 401/403 (the HMAC
+          // gate rejects before any 404 could), a deleted job as 404.
+          if (!(priorJob && err instanceof ApiError && [401, 403, 404].includes(err.status))) throw err;
+          setFailedUpload(null);
+          setDeckProgress(0);
+          setVideoProgress(0);
+          setPhase("creating");
+          c = await createLecture(name.trim() || "Untitled project", slots);
+          madeWith.current = slots;
+          setCreated(c);
+          setPhase("uploading");
+          await uploadFiles(c);
+        }
       }
 
       // A file picked from ClearCloud: wait until Claraity has it on the lecture server ("Getting files ready…").
@@ -698,7 +702,13 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
                       Add the recording to continue
                     </p>
                   )}
-                  <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)} disabled={busy}>
+                  {/* While picked files are readied, Cancel deletes the project as the region step's does. */}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => (phase === "readying" ? void cancelFromRoi() : handleOpenChange(false))}
+                    disabled={!canCancel(phase)}
+                  >
                     Cancel
                   </Button>
                   <Button
