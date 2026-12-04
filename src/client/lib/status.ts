@@ -124,3 +124,6 @@ export function stepLabel(step: string | undefined | null): string {
   if (!step) return "Working";
   return STEP_LABELS[step] ?? humanize(step);
 }
+
+// Stub for the tests-first commit (the lead's W2b-10); the code commit writes it.
+export const NOT_STARTED = { title: "", line: "" };

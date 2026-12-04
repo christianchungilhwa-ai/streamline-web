@@ -9,7 +9,7 @@
 //     still pending (the lead's ruling on the sheets, 12-04).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buttonLabel, canCancel, createBody, isBusy, jobFits, phaseAfterCreate, phaseAfterUploads, slideSourceFor, slotName, startBody, uploadsFor } from "../src/client/lib/bodies.ts";
+import { buttonLabel, canCancel, createBody, isBusy, jobFits, phaseAfterCreate, phaseAfterFailure, phaseAfterUploads, slideSourceFor, slotName, startBody, uploadsFor } from "../src/client/lib/bodies.ts";
 
 const roi = { x: 0.1, y: 0.1, width: 0.8, height: 0.6 };
 const fresh = (name: string) => ({ fresh: { name, size: 1 } as File });
@@ -112,4 +112,9 @@ test("“Getting files ready…” is busy (the dialog stays open), and it alone
   const phases = ["idle", "creating", "uploading", "readying", "roi", "starting", "done", "error"] as const;
   assert.deepEqual(phases.filter(isBusy), ["creating", "uploading", "readying", "starting"]);
   assert.deepEqual(phases.filter(canCancel), ["idle", "readying", "roi", "done", "error"]);
+});
+
+test("a refusal at create leaves the button “Continue” (no project to try again); a failure after it, “Try again” (W2b-1)", () => {
+  assert.equal(buttonLabel(phaseAfterFailure(false)), "Continue");
+  assert.equal(buttonLabel(phaseAfterFailure(true)), "Try again");
 });

@@ -105,3 +105,17 @@ test("a fresh file's card gives its size in the same words (was “1180.4 MB”)
   assert.match(src, /\{sized\(file\.size\)\}/);
   assert.doesNotMatch(src, /toFixed\(1\)\} MB/);
 });
+
+test("My Files' search: boardSearch's other cases (the lead's W2b nit)", () => {
+  assert.equal(matches("Weekly Review", "ｒｅｖｉｅｗ"), true); // full-width letters fold to plain ones
+  assert.equal(matches("Colour Theory Basics", "colour"), true);
+  assert.equal(matches("Color Theory Basics", "COLOR basics"), true);
+  assert.equal(matches("Color Theory Basics", "colour"), false);
+  const composed = "Español: Vocabulario de la cafetería";
+  for (const name of [composed, composed.normalize("NFD")]) {
+    assert.equal(matches(name, "espanol cafeteria"), true);
+    assert.equal(matches(name, "ESPAÑOL"), true);
+  }
+  assert.equal(matches("한국어 어휘 1과: 인사와 소개", "인사"), true);
+  assert.equal(matches("中文阅读 第一课：我的家", "第一课"), true);
+});

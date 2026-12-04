@@ -80,3 +80,56 @@ test("after create the dialog goes where phaseAfterCreate says: it uploads only 
   assert.match(dialog, /const next = phaseAfterCreate\(slots\);/);
   assert.match(dialog, /if \(next === "uploading"\) \{/);
 });
+
+// The lead's W2b calls (pins on the TSX; the rules are in lib/ and tested there).
+test("a refusal at create goes back to “Continue”, and a changed card clears the line (W2b-1)", () => {
+  assert.match(dialog, /setPhase\(phaseAfterFailure\(made !== null\)\);/);
+  const changed = dialog.slice(dialog.indexOf("function slotChanged"), dialog.indexOf("\n  }\n", dialog.indexOf("function slotChanged")));
+  assert.match(changed, /if \(!created\) setError\(null\);/);
+  assert.match(changed, /if \(readyProblem\) \{/);
+  assert.match(changed, /void discardProject\(\);/);
+});
+
+test("the wait is lib/ready.ts's poll, aborted as an upload is; Try again doesn't send finished uploads again (W2b-2, -9)", () => {
+  assert.match(dialog, /return await poll\(\(\) => filesReady\(id\), controller\.signal, \(ms\) => new Promise\(\(r\) => setTimeout\(r, ms\)\)\);/);
+  assert.match(dialog, /if \(next === "uploading" && uploadedFor\.current !== c\.id\) \{/);
+  assert.match(dialog, /uploadedFor\.current = c\.id;/);
+});
+
+test("the old project goes before a new one is made: on Try again with other cards, and when a retry's link has gone (W2b nits)", () => {
+  assert.match(dialog, /if \(phase === "error" && created && !priorJob\) \{\s*await deleteLecture\(created\.id\)\.catch\(\(\) => undefined\);\s*setCreated\(null\);\s*madeWith\.current = null;/);
+  assert.match(dialog, /await deleteLecture\(priorJob\.id\)\.catch\(\(\) => undefined\);\s*setPhase\("creating"\);/);
+});
+
+test("closing deletes a project made but not started, and leaves the picker (W2b-4)", () => {
+  assert.match(dialog, /if \(!next && created && phase !== "done"\) void discardProject\(\);/);
+  assert.match(dialog, /if \(!next\) setPicking\(null\);/);
+  const discard = dialog.slice(dialog.indexOf("async function discardProject"), dialog.indexOf("async function discardProject") + 900);
+  assert.match(discard, /setPicking\(null\);/);
+});
+
+test("Escape while picking is Back, and Back or a choice puts focus on that card's “From ClearCloud” (W2b-4, -5)", () => {
+  assert.match(dialog, /onEscapeKeyDown=\{\(e\) => \{\s*if \(picking\) \{\s*e\.preventDefault\(\);\s*backFromPicker\(picking\);/);
+  assert.match(dialog, /requestAnimationFrame\(\(\) => \(kind === "video" \? fromVideoRef : fromDeckRef\)\.current\?\.focus\(\)\);/);
+  assert.match(dialog, /onBack=\{\(\) => backFromPicker\(picking\)\}/);
+});
+
+test("leaving the page stops the wait: nothing runs on into the region step's suggestion (W2b-3)", () => {
+  assert.match(dialog, /useEffect\(\(\) => \(\) => abortInflightUploads\(\), \[\]\);/);
+});
+
+test("one info box after a picked deck is removed (W2b-6), and the readying words are announced (W2b nit)", () => {
+  assert.match(dialog, /\{extractDeck && !deckNote && \(/);
+  assert.match(card, /<span role="status" className="inline-flex items-center gap-1\.5 text-xs text-muted-foreground">/);
+});
+
+test("the picker's rows keep a focus ring, its list merges Claraity's search past 500, and its Try again starts the search over (W2b-7, -8)", () => {
+  assert.match(picker, /focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/);
+  assert.match(picker, /pickerLoad\(base, searched, q\)/);
+  assert.match(picker, /setSearched\(null\);/);
+});
+
+test("the region step lets go of a picked recording's request when it closes (W2b nit)", () => {
+  const roi = read("components/RoiConfirm.tsx");
+  assert.match(roi, /el\.removeAttribute\("src"\);\s*el\.load\(\);/);
+});

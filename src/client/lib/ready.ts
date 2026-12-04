@@ -23,3 +23,8 @@ export function readyStep(a: FilesReady): "go" | "wait" | ReadyProblem {
   if (a?.problem?.slot === "slides") return { slot: "deck", line: "The slide deck couldn't be read from ClearCloud.", action: "Choose another deck" };
   return a?.ready === true && !a.problem ? "go" : "wait";
 }
+
+// Stub for the tests-first commit (the lead's W2b-2, -9); the code commit writes it.
+export async function poll(_ask: () => Promise<FilesReady>, _signal: AbortSignal, _sleep: (ms: number) => Promise<void>): Promise<"go" | ReadyProblem | null> {
+  return null;
+}

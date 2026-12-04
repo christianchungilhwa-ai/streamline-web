@@ -67,7 +67,7 @@ test("a picked id Claraity refuses (P6, a 400, at create): as written", () => {
 });
 
 test("the bound on picking (a 409): as written, not the deck's", () => {
-  const line = "You have 3 new Streamline projects made from ClearCloud files that haven't started. Start or delete one, then try again.";
+  const line = "You have 3 new Streamline projects made from ClearCloud files that haven't started. Delete one, then try again.";
   assert.equal(dialogMessage(answer(409, line), friendly), line);
   assert.equal(deckRefusal(409, line), false);
 });

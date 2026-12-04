@@ -3,7 +3,7 @@
 // `node --test 'test/**/*.test.ts'` (no install).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PICKER_SEARCH, pickerTitle, pickerView } from "../src/client/lib/libraryList.ts";
+import { PICKER_SEARCH, pickerLoad, pickerTitle, pickerView } from "../src/client/lib/libraryList.ts";
 
 const year = new Date().getFullYear();
 const file = (id: string, name: string) => ({ id, name, sizeBytes: 4.2 * 1024 * 1024, pageCount: 31, createdAt: new Date(year, 10, 26, 12).toISOString() });
@@ -48,4 +48,44 @@ test("the footers: Google Drive's line only when PDFs are kept there (P3), the c
   assert.deepEqual(pickerView("video", loaded(pdfs, true), "").footers, ["Showing your newest 500. Search to find older files."]);
   assert.deepEqual(pickerView("video", loaded(pdfs, false, 2), "").footers, []); // Google Drive keeps PDFs, never recordings
   assert.deepEqual(pickerView("video", { state: "loading" }, "").footers, []);
+});
+
+// Past 500 (the lead's W2b-8): the rows Claraity sent are searched here at once, and Claraity's own search for older
+// files is merged in when it answers; the rows stay on screen meanwhile.
+const at = (id: string, name: string, day: number) => ({ id, name, sizeBytes: 1024, pageCount: 2, createdAt: new Date(year, 10, day, 12).toISOString() });
+const newest = [at("n1", "Renal week 12 slides", 26), at("n2", "Pharm formulary", 3)];
+const cut = { state: "loaded" as const, list: { files: newest, more: true, keptOnDrive: 0 } };
+const ids = (l: ReturnType<typeof pickerLoad>) => (l.state === "loaded" ? l.list.files.map((f) => f.id) : l.state);
+
+test("past 500, a search shows the newest rows that match at once, before Claraity answers (no “Loading your files…”)", () => {
+  assert.deepEqual(ids(pickerLoad(cut, null, "renal")), ["n1"]);
+  assert.equal(pickerView("deck", pickerLoad(cut, null, "renal"), "renal").body.show, "rows");
+});
+
+test("past 500, Claraity's answer for the same words is merged in, each file once, newest first", () => {
+  const older = { state: "loaded" as const, list: { files: [at("n1", "Renal week 12 slides", 26), at("o1", "Renal week 2 slides", 1)], more: false } };
+  assert.deepEqual(ids(pickerLoad(cut, { q: "renal", load: older }, "renal")), ["n1", "o1"]);
+});
+
+test("past 500, an answer for older words is left out (a stale q)", () => {
+  const stale = { state: "loaded" as const, list: { files: [at("o2", "Pharm review", 1)], more: false } };
+  assert.deepEqual(ids(pickerLoad(cut, { q: "pharm", load: stale }, "pharm f")), ["n2"]);
+});
+
+test("past 500, a failed search keeps the rows that match; with none it offers Try again", () => {
+  assert.deepEqual(ids(pickerLoad(cut, { q: "renal", load: { state: "failed" } }, "renal")), ["n1"]);
+  assert.equal(pickerLoad(cut, { q: "anatomy", load: { state: "failed" } }, "anatomy").state, "failed");
+});
+
+test("under 500, or with no words typed, the list is Claraity's first answer", () => {
+  const whole = { state: "loaded" as const, list: { files: newest, more: false } };
+  assert.equal(pickerLoad(whole, { q: "renal", load: { state: "failed" } }, "renal"), whole);
+  assert.equal(pickerLoad(cut, null, "  "), cut);
+});
+
+test("the picker finds as My Files does (call-site pins): every word in any order, and a Korean syllable half typed", () => {
+  const files = [at("p", "Pathologie Finale", 20), at("k", "한국어 어휘", 19), at("x", "Pathologie", 18)];
+  const view = (q: string) => (pickerView("deck", { state: "loaded", list: { files, more: false } }, q).body as { rows?: { id: string }[] }).rows?.map((r) => r.id);
+  assert.deepEqual(view("finale path"), ["p"]);
+  assert.deepEqual(view("엏"), ["k"]);
 });

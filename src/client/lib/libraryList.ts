@@ -158,3 +158,6 @@ export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body:
   if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers: [] };
   return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f) })) }, footers };
 }
+
+// Stub for the tests-first commit (the lead's W2b-8); the code commit writes it.
+export const pickerLoad = (base: PickerLoad, _searched: { q: string; load: PickerLoad } | null, _q: string): PickerLoad => base;
