@@ -70,7 +70,8 @@ test("a blip waits: no connection (0), a 5xx, a fetch that threw", async () => {
 
 test("a 401 or a 404 (signed out, the project gone) ends the wait with that error", async () => {
   for (const status of [401, 404]) {
-    await assert.rejects(poll(answers(failed(status)), new AbortController().signal, async () => {}), { status });
+    // then a ready answer, so a poll that waited past the error ends (as a wrong "go") instead of asking for ever
+    await assert.rejects(poll(answers(failed(status), { ready: true }), new AbortController().signal, async () => {}), { status });
   }
 });
 
