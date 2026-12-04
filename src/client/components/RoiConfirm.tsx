@@ -192,6 +192,9 @@ export function RoiConfirm({
     return () => {
       cancelled = true;
       source.release();
+      // Stop the request too: a picked recording's is a range read of up to 2 GB from Claraity.
+      el.removeAttribute("src");
+      el.load();
     };
   }, [video]);
 

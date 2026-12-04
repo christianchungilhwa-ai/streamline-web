@@ -86,6 +86,8 @@ export interface Lecture {
   videoKept?: boolean;
   /** A slide deck picked from ClearCloud, which stays there (2p §7). */
   slidesFileKept?: boolean;
+  /** Made from a recording picked from ClearCloud and not started (the limit's rule): "Not started" (W2b-10). */
+  pickedNotStarted?: boolean;
 }
 
 export interface CreateLectureResponse {

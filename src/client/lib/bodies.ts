@@ -92,5 +92,6 @@ export const canCancel = (p: Phase): boolean => !isBusy(p) || p === "readying";
 /** After create: upload when a fresh file does; otherwise straight to the wait for a picked file, or the region step. */
 export const phaseAfterCreate = (s: Slots): Phase => (uploadsFor(s).length ? "uploading" : phaseAfterUploads(s));
 
-// Stub for the tests-first commit (the lead's W2b-1); the code commit writes it.
-export const phaseAfterFailure = (_projectMade: boolean): Phase => "error";
+/** After a failed step: "Try again" when a project was made (its uploads or its wait can go on); back to the form's
+ *  "Continue" when create itself refused, with nothing made (the lead's W2b-1). */
+export const phaseAfterFailure = (projectMade: boolean): Phase => (projectMade ? "error" : "idle");

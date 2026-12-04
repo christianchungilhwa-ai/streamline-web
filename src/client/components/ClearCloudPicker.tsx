@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { listLibrary } from "@/lib/api";
-import { PICKER_SEARCH, pickerView, type PickerLoad, type PickerRow, type PickKind } from "@/lib/libraryList";
+import { PICKER_SEARCH, pickerLoad, pickerView, type PickerLoad, type PickerRow, type PickKind } from "@/lib/libraryList";
 
 /** How long a search waits for more typing before it asks Claraity (only when the list was cut at 500). */
 const SEARCH_WAIT_MS = 300;
@@ -59,7 +59,8 @@ export function ClearCloudPicker({
     };
   }, [kind, onServer, want, tries]);
 
-  const shown: PickerLoad = onServer && want ? (searched?.q === want ? searched.load : { state: "loading" }) : base;
+  // Past 500 the rows that match stay on screen while Claraity searches, its answer merged in (W2b-8).
+  const shown = pickerLoad(base, searched, q);
   const { body, footers } = pickerView(kind, shown, q);
   const KindIcon = kind === "video" ? Video : FileText;
   const box = "flex flex-col items-center gap-2.5 rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground";
@@ -85,7 +86,7 @@ export function ClearCloudPicker({
               <button
                 type="button"
                 onClick={() => onPick(row)}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary/[0.08] focus-visible:bg-primary/[0.08] focus-visible:outline-none"
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-primary/[0.08] focus-visible:bg-primary/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <span aria-hidden className="flex size-9 flex-none items-center justify-center rounded-[10px] bg-primary/10 text-primary [&_svg]:size-[18px]">
                   <KindIcon />
@@ -104,7 +105,15 @@ export function ClearCloudPicker({
           {body.show === "empty" && <KindIcon aria-hidden className="size-5" />}
           <span>{body.line}</span>
           {body.show === "failed" && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setTries((n) => n + 1)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearched(null);
+                setTries((n) => n + 1);
+              }}
+            >
               {body.retry}
             </Button>
           )}

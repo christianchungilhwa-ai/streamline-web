@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,9 +29,9 @@ import { RoiConfirm } from "@/components/RoiConfirm";
 import { cn } from "@/lib/utils";
 import { deckRefusal, deckRefusalChoices, deckRemovedNote, dialogMessage } from "@/lib/startRefusal";
 import { friendlyError } from "@/lib/errors";
-import { buttonLabel, canCancel, isBusy, jobFits, phaseAfterCreate, phaseAfterUploads, slotName, uploadsFor, type Phase, type Slot, type Slots } from "@/lib/bodies";
+import { buttonLabel, canCancel, isBusy, jobFits, phaseAfterCreate, phaseAfterFailure, phaseAfterUploads, slotName, uploadsFor, type Phase, type Slot, type Slots } from "@/lib/bodies";
 import { pickerTitle, sized, type PickerRow, type PickKind } from "@/lib/libraryList";
-import { READY_POLL_MS, readyStep, type ReadyProblem } from "@/lib/ready";
+import { poll, type ReadyProblem } from "@/lib/ready";
 import { ClearCloudPicker } from "@/components/ClearCloudPicker";
 import { AlertCircle, CheckCircle2, Cloud, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
@@ -121,6 +121,11 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
   const [readyProblem, setReadyProblem] = useState<ReadyProblem | null>(null);
   // The cards the project was made with: Try again keeps it only while they still fit (jobFits).
   const madeWith = useRef<Slots | null>(null);
+  // The project whose fresh files have all uploaded: Try again doesn't send them again (W2b-2).
+  const uploadedFor = useRef<string | null>(null);
+  // Each card's "From ClearCloud", where focus goes back after the picker step (W2b-5).
+  const fromVideoRef = useRef<HTMLButtonElement | null>(null);
+  const fromDeckRef = useRef<HTMLButtonElement | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [deckProgress, setDeckProgress] = useState(0);
@@ -199,12 +204,25 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         setError(null);
       }
     }
-    setPicking(null);
+    if (picking) backFromPicker(picking);
   }
 
-  // After a picked file's problem the project no longer fits new cards: it goes, as the problem's own button does.
+  // Back from the picker step (Back, Escape or a choice): focus goes to that card's "From ClearCloud", as the × keeps it
+  // on its card.
+  function backFromPicker(kind: PickKind) {
+    setPicking(null);
+    requestAnimationFrame(() => (kind === "video" ? fromVideoRef : fromDeckRef).current?.focus());
+  }
+
+  // A card changed. With nothing made yet, create's refusal no longer describes the cards (W2b-1). After a picked file's
+  // problem the project no longer fits them: it goes, as the problem's own button does, and the broken card with it.
   function slotChanged() {
-    if (readyProblem) void discardProject();
+    if (!created) setError(null);
+    if (readyProblem) {
+      if (readyProblem.slot === "video") setVideo(null);
+      else setDeck(null);
+      void discardProject();
+    }
   }
 
   const inRoi = phase === "roi" || phase === "starting";
@@ -272,20 +290,15 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     }
   }
 
-  // Ask files-ready every READY_POLL_MS until the picked files are on the lecture server or one has a problem; null when
-  // the dialog stopped waiting (Cancel aborts it as it aborts an upload).
+  // Ask files-ready until the picked files are on the lecture server or one has a problem (lib/ready.ts poll: a blip
+  // waits, a 401 or 404 throws); null when the dialog stopped waiting (Cancel, closing or leaving abort it as they abort
+  // an upload).
   async function waitForPicked(id: string): Promise<"go" | ReadyProblem | null> {
     abortInflightUploads();
     const controller = new AbortController();
     uploadAbortRef.current = controller;
     try {
-      for (;;) {
-        const step = readyStep(await filesReady(id));
-        if (controller.signal.aborted) return null;
-        if (step !== "wait") return step;
-        await new Promise((r) => setTimeout(r, READY_POLL_MS));
-        if (controller.signal.aborted) return null;
-      }
+      return await poll(() => filesReady(id), controller.signal, (ms) => new Promise((r) => setTimeout(r, ms)));
     } finally {
       if (uploadAbortRef.current === controller) uploadAbortRef.current = null;
     }
@@ -300,19 +313,27 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     // the upload tokens live 6 h, so the same URLs still work.
     // …while the cards still fit it: a picked file swapped since then needs a new project, and the old one goes.
     const priorJob = phase === "error" && created && madeWith.current && jobFits(madeWith.current, slots) ? created : null;
-    if (phase === "error" && created && !priorJob) void deleteLecture(created.id).catch(() => undefined);
+    if (phase === "error" && created && !priorJob) {
+      await deleteLecture(created.id).catch(() => undefined);
+      setCreated(null);
+      madeWith.current = null;
+    }
+    // The project this try has (none until create answers): a failure with none goes back to "Continue" (W2b-1).
+    let made: CreateLectureResponse | null = priorJob;
     try {
       let c = priorJob;
       if (!c) {
         setPhase("creating");
         c = await createLecture(name.trim() || "Untitled project", slots);
         madeWith.current = slots;
+        made = c;
         setCreated(c);
       }
 
-      // Only fresh files upload; with none the dialog goes straight to the wait or the region step.
+      // Only fresh files upload, and only until they all have; with none the dialog goes straight to the wait or the
+      // region step.
       const next = phaseAfterCreate(slots);
-      if (next === "uploading") {
+      if (next === "uploading" && uploadedFor.current !== c.id) {
         setPhase("uploading");
         try {
           await uploadFiles(c);
@@ -325,13 +346,17 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
           setFailedUpload(null);
           setDeckProgress(0);
           setVideoProgress(0);
+          // The old project goes first, so it doesn't hold one of the three places for picked files.
+          await deleteLecture(priorJob.id).catch(() => undefined);
           setPhase("creating");
           c = await createLecture(name.trim() || "Untitled project", slots);
           madeWith.current = slots;
+          made = c;
           setCreated(c);
           setPhase("uploading");
           await uploadFiles(c);
         }
+        uploadedFor.current = c.id;
       }
 
       // A file picked from ClearCloud: wait until Claraity has it on the lecture server ("Getting files ready…").
@@ -364,7 +389,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
         ? "Upload failed — see details below."
         : dialogMessage(e, friendlyError);
       setError(msg);
-      setPhase("error");
+      setPhase(phaseAfterFailure(made !== null));
     }
   }
 
@@ -495,6 +520,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     setDeckIncomplete(false);
     setDeckProgress(0);
     setVideoProgress(0);
+    setPicking(null);
     if (id) {
       try {
         await deleteLecture(id);
@@ -508,14 +534,27 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
     if (locked && !next) return;
     // Leaving with a project made but not started (an upload that failed, a picked file's problem): it goes.
     if (!next && created && phase !== "done") void discardProject();
+    if (!next) setPicking(null);
     onOpenChange(next);
   }
 
+  // Leaving the page (browser Back) stops an upload or the wait: nothing runs on into the region step's suggestion,
+  // a paid vision call (W2b-3).
+  useEffect(() => () => abortInflightUploads(), []);
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className={cn(inRoi && "sm:max-w-2xl")}>
+      <DialogContent
+        className={cn(inRoi && "sm:max-w-2xl")}
+        onEscapeKeyDown={(e) => {
+          if (picking) {
+            e.preventDefault();
+            backFromPicker(picking);
+          }
+        }}
+      >
         {picking ? (
-          <ClearCloudPicker kind={picking} title={pickerTitle(picking)} onBack={() => setPicking(null)} onPick={onPicked} />
+          <ClearCloudPicker kind={picking} title={pickerTitle(picking)} onBack={() => backFromPicker(picking)} onPick={onPicked} />
         ) : (
           <>
             <DialogHeader>
@@ -530,7 +569,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
 
             {inRoi && video ? (
               <>
-                {extractDeck && (
+                {extractDeck && !deckNote && (
                   <Callout tone="info" icon={<Sparkles className="text-primary" />}>
                     The slide deck will be reconstructed from this region of the recording. For the best
                     result, frame it closely around the slides.
@@ -631,6 +670,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
                       setVideo(f ? { fresh: f } : null);
                     }}
                     onFromClearCloud={() => setPicking("video")}
+                    fromRef={fromVideoRef}
                     progress={showUploadProgress && video && "fresh" in video ? videoProgress : null}
                     readying={phase === "uploading" || phase === "readying"}
                     disabled={busy}
@@ -644,6 +684,7 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
                     onPick={(f) => void pickDeck(f)}
                     onClear={() => void pickDeck(null)}
                     onFromClearCloud={() => setPicking("deck")}
+                    fromRef={fromDeckRef}
                     problem={deckPickError}
                     progress={showUploadProgress && deck && "fresh" in deck ? deckProgress : null}
                     readying={phase === "uploading" || phase === "readying"}
@@ -740,6 +781,7 @@ function FileSelectCard({
   onPick,
   onClear,
   onFromClearCloud,
+  fromRef,
   problem,
   progress,
   readying,
@@ -754,6 +796,8 @@ function FileSelectCard({
   onPick: (f: File | null) => void;
   /** Opens the picker step for this card (slice 2p). */
   onFromClearCloud: () => void;
+  /** The card's ClearCloud button, for focus after the picker step. */
+  fromRef?: React.Ref<HTMLButtonElement>;
   /** A picked file is being readied by Claraity: the card says so. */
   readying: boolean;
   /** When given, a picked file gets a remove button (optional inputs). */
@@ -819,7 +863,7 @@ function FileSelectCard({
             </span>
           )}
           {picked && readying && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span role="status" className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
               <Loader2 aria-hidden className="size-3.5 animate-spin" />
               Getting ready…
             </span>
@@ -879,6 +923,7 @@ function FileSelectCard({
         variant="outline"
         size="sm"
         className="self-center"
+        ref={fromRef}
         aria-label={`${title} from ClearCloud`}
         onClick={onFromClearCloud}
         disabled={disabled}

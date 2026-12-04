@@ -6,8 +6,19 @@ import { cn } from "@/lib/utils";
 /** Lecture status pill. Renders nothing for a finished lecture — color is
  *  only spent on states that need attention. `overlay` adds a backing so
  *  it reads on top of a thumbnail. */
-export function StatusBadge({ status, overlay, className }: { status: string; overlay?: boolean; className?: string }) {
-  const info = lectureStatus(status);
+export function StatusBadge({
+  status,
+  pickedNotStarted,
+  overlay,
+  className,
+}: {
+  status: string;
+  /** Claraity's flag for a project made from a picked recording that hasn't started: "Not started". */
+  pickedNotStarted?: boolean;
+  overlay?: boolean;
+  className?: string;
+}) {
+  const info = lectureStatus(status, { pickedNotStarted });
   if (!info) return null;
   const badge = (
     <Badge tone={info.tone} className={className}>

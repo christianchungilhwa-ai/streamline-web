@@ -159,5 +159,20 @@ export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body:
   return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f) })) }, footers };
 }
 
-// Stub for the tests-first commit (the lead's W2b-8); the code commit writes it.
-export const pickerLoad = (base: PickerLoad, _searched: { q: string; load: PickerLoad } | null, _q: string): PickerLoad => base;
+/** What the picker lists for `q` (the lead's W2b-8). Under 500, or with no words typed: Claraity's first answer, which
+ *  pickerView searches as My Files does. Past 500: the newest rows that match, at once, with Claraity's own search for
+ *  the same words merged in once it answers (each file once, newest first; an answer for older words is left out). A
+ *  failed search keeps the rows that match, and offers Try again only when there are none. */
+export function pickerLoad(base: PickerLoad, searched: { q: string; load: PickerLoad } | null, q: string): PickerLoad {
+  const want = q.trim();
+  if (base.state !== "loaded" || !base.list.more || !want) return base;
+  const answer = searched?.q === want ? searched.load : null;
+  const mine = matching(base.list.files, want);
+  if (answer?.state === "failed" && !mine.length) return answer;
+  const theirs = answer?.state === "loaded" ? answer.list.files : [];
+  const seen = new Set<string>();
+  const files = [...mine, ...theirs]
+    .filter((f) => !seen.has(f.id) && seen.add(f.id))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  return { state: "loaded", list: { files, more: answer?.state === "loaded" ? answer.list.more : true, keptOnDrive: base.list.keptOnDrive } };
+}

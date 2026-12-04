@@ -596,7 +596,7 @@ function LectureGrid({
             fallbackIcon={<Film />}
             title={l.name}
             meta={<CreatedAt lecture={l} />}
-            badge={<StatusBadge status={l.status} overlay />}
+            badge={<StatusBadge status={l.status} pickedNotStarted={l.pickedNotStarted} overlay />}
             actions={<LectureActionsMenu lecture={l} onRename={onRename} onDelete={onDelete} />}
           />
         </li>
@@ -629,7 +629,7 @@ function LectureList({
                 <CreatedAt lecture={l} />
               </div>
             </div>
-            <StatusBadge status={l.status} className="shrink-0" />
+            <StatusBadge status={l.status} pickedNotStarted={l.pickedNotStarted} className="shrink-0" />
           </Link>
           <div className="absolute right-2 top-1/2 -translate-y-1/2">
             <LectureActionsMenu lecture={l} onRename={onRename} onDelete={onDelete} />

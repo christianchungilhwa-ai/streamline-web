@@ -20,8 +20,13 @@ export const LECTURE_STATUS: Record<string, StatusInfo | null> = {
   canceled: { label: "Canceled", tone: "neutral" },
 };
 
-export function lectureStatus(status: string | undefined | null): StatusInfo | null {
+/** A project made from a recording picked from ClearCloud that hasn't started (Claraity's pickedNotStarted, the limit's
+ *  rule): nothing uploads for it, so it reads "Not started", neutral, without a spinner (the lead's W2b-10). */
+const NOT_STARTED_BADGE: StatusInfo = { label: "Not started", tone: "neutral" };
+
+export function lectureStatus(status: string | undefined | null, flags: { pickedNotStarted?: boolean } = {}): StatusInfo | null {
   if (!status) return null;
+  if (status === "uploading" && flags.pickedNotStarted === true) return NOT_STARTED_BADGE;
   if (status in LECTURE_STATUS) return LECTURE_STATUS[status];
   return { label: humanize(status), tone: "neutral" };
 }
@@ -125,5 +130,8 @@ export function stepLabel(step: string | undefined | null): string {
   return STEP_LABELS[step] ?? humanize(step);
 }
 
-// Stub for the tests-first commit (the lead's W2b-10); the code commit writes it.
-export const NOT_STARTED = { title: "", line: "" };
+/** The viewer's words for such a project: it can't be started from here, nor from My Library. */
+export const NOT_STARTED = {
+  title: "This project wasn't started",
+  line: "Delete it in My Library, then make it again. Its files are still in ClearCloud.",
+};

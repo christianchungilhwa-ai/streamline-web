@@ -24,7 +24,22 @@ export function readyStep(a: FilesReady): "go" | "wait" | ReadyProblem {
   return a?.ready === true && !a.problem ? "go" : "wait";
 }
 
-// Stub for the tests-first commit (the lead's W2b-2, -9); the code commit writes it.
-export async function poll(_ask: () => Promise<FilesReady>, _signal: AbortSignal, _sleep: (ms: number) => Promise<void>): Promise<"go" | ReadyProblem | null> {
-  return null;
+/** The dialog's wait (the lead's W2b-2): ask, then sleep READY_POLL_MS, until go or a problem. A blip (no connection, a
+ *  5xx, a fetch that threw) waits; a 4xx (the session or the project gone) throws; once `signal` is aborted, null. */
+export async function poll(ask: () => Promise<FilesReady>, signal: AbortSignal, sleep: (ms: number) => Promise<void>): Promise<"go" | ReadyProblem | null> {
+  for (;;) {
+    let step: "go" | "wait" | ReadyProblem;
+    try {
+      step = readyStep(await ask());
+    } catch (e) {
+      if (signal.aborted) return null;
+      const status = (e as { status?: unknown } | null)?.status;
+      if (typeof status === "number" && status >= 400 && status < 500) throw e;
+      step = "wait";
+    }
+    if (signal.aborted) return null;
+    if (step !== "wait") return step;
+    await sleep(READY_POLL_MS);
+    if (signal.aborted) return null;
+  }
 }

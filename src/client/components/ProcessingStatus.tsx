@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, ArrowLeft, Ban, Loader2, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowLeft, Ban, Film, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Progress } from "@/components/ui/progress";
-import { failureLine, stepLabel } from "@/lib/status";
+import { failureLine, NOT_STARTED, stepLabel } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 export interface ProcessingStatusProps {
@@ -26,6 +26,8 @@ export interface ProcessingStatusProps {
    *  retrying the same job would fail the same way — lead with a new
    *  project instead. */
   errorKind?: string | null;
+  /** Made from a recording picked from ClearCloud and never started (Claraity's flag): nothing is processing. */
+  pickedNotStarted?: boolean;
 }
 
 /**
@@ -42,6 +44,7 @@ export function ProcessingStatus({
   retrying,
   retryError,
   errorKind,
+  pickedNotStarted,
 }: ProcessingStatusProps) {
   const pct = typeof progress === "number" && Number.isFinite(progress) ? Math.round(progress * 100) : null;
 
@@ -125,6 +128,30 @@ export function ProcessingStatus({
         <p className="mt-1 text-sm text-muted-foreground">
           Processing finished, but its results couldn't be loaded. Please try again later.
         </p>
+        <div className="mt-5 flex justify-center">
+          <Button asChild variant="ghost">
+            <Link to="/lectures">
+              <ArrowLeft />
+              Back to My Library
+            </Link>
+          </Button>
+        </div>
+      </StatusBody>
+    );
+  }
+
+  // Made from ClearCloud files and never started: no spinner, and what can be done (the lead's W2b-10).
+  if (status === "uploading" && pickedNotStarted) {
+    return (
+      <StatusBody
+        tile={
+          <Tile className="bg-foreground/[0.06] text-muted-foreground">
+            <Film />
+          </Tile>
+        }
+        title={NOT_STARTED.title}
+      >
+        <p className="mt-1 text-sm text-muted-foreground">{NOT_STARTED.line}</p>
         <div className="mt-5 flex justify-center">
           <Button asChild variant="ghost">
             <Link to="/lectures">

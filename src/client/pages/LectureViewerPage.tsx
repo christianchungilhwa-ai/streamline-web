@@ -328,10 +328,11 @@ export function LectureViewerPage() {
         <ViewerHeader
           ref={headerRef}
           title={detail.lecture.name}
-          subtitle={lectureStatus(detail.lecture.status)?.label}
+          subtitle={lectureStatus(detail.lecture.status, { pickedNotStarted: detail.lecture.pickedNotStarted })?.label}
         />
         <ProcessingStatus
           status={detail.lecture.status}
+          pickedNotStarted={detail.lecture.pickedNotStarted}
           step={status?.step}
           progress={status?.progress}
           error={status?.error}
