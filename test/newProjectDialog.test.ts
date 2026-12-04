@@ -43,7 +43,8 @@ test("while readied, the dialog asks files-ready every READY_POLL_MS and reads e
 });
 
 test("a problem's button deletes this project and clears that card (as cancelFromRoi does)", () => {
-  const fn = dialog.slice(dialog.indexOf("async function chooseAnother"), dialog.indexOf("async function chooseAnother") + 600);
+  const at = dialog.indexOf("async function chooseAnother");
+  const fn = dialog.slice(at, dialog.indexOf("\n  }\n", at)); // the function's own body, to its closing brace
   assert.match(fn, /discardProject\(\)/);
   assert.match(fn, /setVideo\(null\)|setDeck\(null\)/);
   const discard = dialog.slice(dialog.indexOf("async function discardProject"), dialog.indexOf("async function discardProject") + 900);

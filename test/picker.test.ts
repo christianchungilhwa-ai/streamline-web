@@ -46,5 +46,6 @@ test("the footers: Google Drive's line only when PDFs are kept there (P3), the c
   assert.deepEqual(pickerView("deck", loaded(pdfs, false, 2), "").footers, ["PDFs on Google Drive don't show here."]);
   assert.deepEqual(pickerView("deck", loaded(pdfs, true, 2), "").footers, ["PDFs on Google Drive don't show here.", "Showing your newest 500. Search to find older files."]);
   assert.deepEqual(pickerView("video", loaded(pdfs, true), "").footers, ["Showing your newest 500. Search to find older files."]);
+  assert.deepEqual(pickerView("video", loaded(pdfs, false, 2), "").footers, []); // Google Drive keeps PDFs, never recordings
   assert.deepEqual(pickerView("video", { state: "loading" }, "").footers, []);
 });
