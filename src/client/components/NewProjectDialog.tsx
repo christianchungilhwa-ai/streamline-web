@@ -33,7 +33,7 @@ import { buttonLabel, canCancel, isBusy, jobFits, phaseAfterCreate, phaseAfterFa
 import { pickerTitle, sized, type PickerRow, type PickKind } from "@/lib/libraryList";
 import { poll, type ReadyProblem } from "@/lib/ready";
 import { ClearCloudPicker } from "@/components/ClearCloudPicker";
-import { AlertCircle, CheckCircle2, Cloud, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, FileText, Sparkles, Video, X } from "lucide-react";
 
 
 type FailedUpload = { kind: "video" | "pdf"; name: string; percent: number };
@@ -956,7 +956,13 @@ function FileSelectCard({
         onClick={onFromClearCloud}
         disabled={disabled}
       >
-        <Cloud />
+        {/* ClearCloud's own icon, drawn as the sidebar's ClearCloud row draws it (a light tile, so a hairline ring). */}
+        <img
+          src="/clearcloud-icon.png"
+          alt=""
+          className="size-4 shrink-0 rounded-sm shadow-[0_0_0_0.5px_rgba(0,0,0,0.12)]"
+          draggable={false}
+        />
         From ClearCloud
       </Button>
     </div>
