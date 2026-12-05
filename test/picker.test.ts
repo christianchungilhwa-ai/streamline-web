@@ -65,6 +65,9 @@ test("past 500, a search shows the newest rows that match at once, before Clarai
 test("past 500, Claraity's answer for the same words is merged in, each file once, newest first", () => {
   const older = { state: "loaded" as const, list: { files: [at("o1", "Renal week 2 slides", 1), at("n1", "Renal week 12 slides", 26)], more: false } };
   assert.deepEqual(ids(pickerLoad(cut, { q: "renal", load: older }, "renal")), ["n1", "o1"]);
+  // a file added since the list loaded comes back from Claraity's search newer than the rows here: it still leads
+  const added = { state: "loaded" as const, list: { files: [at("n0", "Renal intro", 28)], more: false } };
+  assert.deepEqual(ids(pickerLoad(cut, { q: "renal", load: added }, "renal")), ["n0", "n1"]);
   // the cap's line goes once Claraity's search answers in full, and stays while it hasn't
   const merged = pickerLoad(cut, { q: "renal", load: older }, "renal");
   assert.equal(merged.state === "loaded" && merged.list.more, false);
