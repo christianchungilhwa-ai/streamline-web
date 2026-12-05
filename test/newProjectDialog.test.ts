@@ -155,3 +155,9 @@ test("after a picked file's problem, a change to either card also clears the bro
   const changed = dialog.slice(dialog.indexOf("function slotChanged"), dialog.indexOf("\n  }\n", dialog.indexOf("function slotChanged")));
   assert.match(changed, /if \(readyProblem\.slot === "video"\) setVideo\(null\);\s*else setDeck\(null\);/);
 });
+
+test("each card's “From ClearCloud” button carries ClearCloud's own icon, as the sidebar's ClearCloud row does (the owner's ask, 12-05)", () => {
+  const button = card.slice(card.indexOf("</label>"), card.indexOf("From ClearCloud", card.indexOf("</label>")));
+  assert.match(button, /<img\s+src="\/clearcloud-icon\.png"\s+alt=""\s+className="size-4 shrink-0 rounded-sm shadow-\[0_0_0_0\.5px_rgba\(0,0,0,0\.12\)\]"\s+draggable=\{false\}\s*\/>/);
+  assert.doesNotMatch(button, /<Cloud \/>/);
+});
