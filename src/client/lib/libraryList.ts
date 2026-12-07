@@ -161,7 +161,7 @@ export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body:
   if (!want && !rows.length) return { body: { show: "empty", line: kind === "video" ? "No videos in ClearCloud yet." : "No PDFs in ClearCloud yet." }, footers };
   if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers: [] };
   const terms = searchTerms(want);
-  const byFileName = (f: LibraryFile) => terms.length > 0 && f.fileName != null && !nameMatches(f.name, terms);
+  const byFileName = (f: LibraryFile) => f.fileName != null && !nameMatches(f.name, terms);
   return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f), ...(byFileName(f) ? { fileLine: f.fileName } : {}) })) }, footers };
 }
 
