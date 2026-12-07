@@ -93,6 +93,11 @@ export function ClearCloudPicker({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-foreground">{row.name}</span>
+                  {row.fileLine && (
+                    <span className="meta mt-px block truncate" title={row.fileLine}>
+                      {row.fileLine}
+                    </span>
+                  )}
                   <span className="meta mt-px block truncate">{row.label}</span>
                 </span>
               </button>

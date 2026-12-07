@@ -135,7 +135,8 @@ export function matching<T extends { name: string; fileName?: string }>(files: T
 
 export type PickKind = "video" | "deck";
 export type PickerLoad = { state: "loading" } | { state: "failed" } | { state: "loaded"; list: LibraryList };
-export type PickerRow = LibraryFile & { label: string };
+/** A row: its file, its label, and its own file name when the search found it by that alone (ClearCloud's row shows it). */
+export type PickerRow = LibraryFile & { label: string; fileLine?: string };
 export type PickerBody =
   | { show: "loading"; line: string }
   | { show: "failed"; line: string; retry: string }
@@ -159,7 +160,9 @@ export function pickerView(kind: PickKind, load: PickerLoad, q: string): { body:
   const rows = matching(files, want);
   if (!want && !rows.length) return { body: { show: "empty", line: kind === "video" ? "No videos in ClearCloud yet." : "No PDFs in ClearCloud yet." }, footers };
   if (!rows.length) return { body: { show: "none", line: `No files match “${want}”.` }, footers: [] };
-  return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f) })) }, footers };
+  const terms = searchTerms(want);
+  const byFileName = (f: LibraryFile) => terms.length > 0 && f.fileName != null && !nameMatches(f.name, terms);
+  return { body: { show: "rows", rows: rows.map((f) => ({ ...f, label: fileLabel(f), ...(byFileName(f) ? { fileLine: f.fileName } : {}) })) }, footers };
 }
 
 /** What the picker lists for `q` (the lead's W2b-8). Under 500, or with no words typed: Claraity's first answer, which
