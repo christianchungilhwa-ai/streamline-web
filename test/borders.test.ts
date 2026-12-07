@@ -5,6 +5,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+// @tailwindcss/node comes in with @tailwindcss/vite (the lockfile resolves it); package.json doesn't list it, and this
+// test adds no install (the lead's D12 review C3).
 import { compile } from "@tailwindcss/node";
 
 const CSS = "src/client/index.css";
@@ -32,10 +34,13 @@ test("the default border colour is one rule, in index.css's base layer", () => {
   assert.equal(layerOf(css, RULE), "base");
 });
 
-test("built, a border colour class beats it: the default in base, the class in utilities, base before utilities", async () => {
+test("built, a border colour class beats it: the default in base after preflight, the class in utilities, base before utilities", async () => {
   const css = fs.readFileSync(CSS, "utf8");
   const built = (await compile(css, { base: path.resolve("src/client"), onDependency() {} })).build(["border-primary"]);
   assert.equal(layerOf(built, RULE), "base");
+  // after preflight's `border: 0 solid` (currentColor), in the same layer, or every unclassed border takes the text colour
+  const preflight = built.search(/border:\s*0\s+solid/);
+  assert.ok(preflight >= 0 && built.search(RULE) > preflight, "the default border colour comes before preflight's");
   assert.equal(layerOf(built, /\.border-primary\s*\{/), "utilities");
   const order = built.match(/@layer ([a-z, ]+);/g)?.find((l) => l.includes("base") && l.includes("utilities"));
   assert.ok(order, "no layer order in the built CSS");
