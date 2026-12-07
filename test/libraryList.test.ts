@@ -100,6 +100,19 @@ test("the picker's search is My Files': “Café” finds “cafe”, an NFD Kor
   assert.deepEqual(matching(files, "").map((f) => f.id), ["1", "2", "3"]);
 });
 
+test("the picker's search also finds a file by the student's own file name, as ClearCloud's does (the lead's W2b carry)", () => {
+  const files = [
+    { id: "1", name: "Week 3", fileName: "biochem_lecture-03 FINAL.mp4", sizeBytes: 1, createdAt: day(year, "11-01") },
+    { id: "2", name: "Café notes", fileName: "notes.pdf", sizeBytes: 1, createdAt: day(year, "11-01") },
+    { id: "3", name: "Week 4", sizeBytes: 1, createdAt: day(year, "11-01") }, // an answer from before file names: its name alone
+  ];
+  assert.deepEqual(matching(files, "final").map((f) => f.id), ["1"]); // by its file name alone
+  assert.deepEqual(matching(files, "week").map((f) => f.id), ["1", "3"]); // by its name, as before
+  assert.deepEqual(matching(files, "cafe").map((f) => f.id), ["2"]);
+  assert.deepEqual(matching(files, ".pdf").map((f) => f.id), ["2"]);
+  assert.deepEqual(matching(files, "week final").map((f) => f.id), []); // every word in one of them, as ClearCloud's
+});
+
 test("a fresh file's card gives its size in the same words (was “1180.4 MB”)", () => {
   const src = fs.readFileSync(new URL("../src/client/components/NewProjectDialog.tsx", import.meta.url), "utf8");
   assert.match(src, /\{sized\(file\.size\)\}/);
