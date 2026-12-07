@@ -137,11 +137,12 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
-}
 
-/* Default border color so unspecified borders pick up the theme. */
-* {
-  border-color: var(--border);
+  /* Default border color so unspecified borders pick up the theme. In the base
+     layer, so a border color class (border-primary, …) beats it (D12). */
+  * {
+    border-color: var(--border);
+  }
 }
 
 /* Apply the Apple-system font stack globally. */
