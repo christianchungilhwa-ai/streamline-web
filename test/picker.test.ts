@@ -2,6 +2,7 @@
 // answer of Claraity's /api/streamline/library and each search, in the owner's words. Run with
 // `node --test 'test/**/*.test.ts'` (no install).
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { test } from "node:test";
 import { PICKER_SEARCH, pickerLoad, pickerTitle, pickerView } from "../src/client/lib/libraryList.ts";
 
@@ -103,4 +104,26 @@ test("the picker finds as My Files does (call-site pins): every word in any orde
   const view = (q: string) => (pickerView("deck", { state: "loaded", list: { files, more: false } }, q).body as { rows?: { id: string }[] }).rows?.map((r) => r.id);
   assert.deepEqual(view("finale path"), ["p"]);
   assert.deepEqual(view("엏"), ["k"]);
+});
+
+test("a row found by its own file name alone shows that name under its title, as ClearCloud's row does (the lead's review)", () => {
+  const files = [
+    { ...file("1", "Week 3 lecture"), fileName: "IMG_2041.mov" },
+    { ...file("2", "Week 4 lecture"), fileName: "week4.mov" },
+    file("3", "Renal img notes"), // an answer from before file names
+  ];
+  const rows = (q: string) => {
+    const b = pickerView("video", loaded(files), q).body;
+    return b.show === "rows" ? b.rows.map((r) => [r.id, r.fileLine ?? null]) : b.show;
+  };
+  assert.deepEqual(rows("img_2041"), [["1", "IMG_2041.mov"]]);
+  assert.deepEqual(rows("img"), [["1", "IMG_2041.mov"], ["3", null]]); // 3 by its name
+  assert.deepEqual(rows("week"), [["1", null], ["2", null]]); // by name: no line
+  assert.deepEqual(rows("week4"), [["2", "week4.mov"]]);
+  assert.deepEqual(rows(""), [["1", null], ["2", null], ["3", null]]); // nothing typed: none
+});
+
+test("the picker's row prints that line between its name and its label, whole on hover", () => {
+  const src = fs.readFileSync(new URL("../src/client/components/ClearCloudPicker.tsx", import.meta.url), "utf8");
+  assert.match(src, /\{row\.name\}<\/span>\s*\{row\.fileLine && \(\s*<span className="meta mt-px block truncate" title=\{row\.fileLine\}>\s*\{row\.fileLine\}\s*<\/span>\s*\)\}\s*<span className="meta mt-px block truncate">\{row\.label\}/);
 });
