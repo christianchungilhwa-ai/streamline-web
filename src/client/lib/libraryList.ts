@@ -9,6 +9,8 @@
 export interface LibraryFile {
   id: string;
   name: string;
+  /** The student's own file name, which ClearCloud's search also matches (absent in an answer from before it). */
+  fileName?: string;
   sizeBytes: number;
   durationSeconds?: number | null;
   pageCount?: number | null;
@@ -122,10 +124,11 @@ export function fileLabel(f: LibraryFile): string {
   return [sized(f.sizeBytes), pages ?? lengthWords(f.durationSeconds ?? null), shortDay(f.createdAt)].filter(Boolean).join(" · ");
 }
 
-/** The files My Files' search finds for `q`; every file for an empty search. */
-export function matching<T extends { name: string }>(files: T[], q: string): T[] {
+/** The files My Files' search finds for `q`, by name or by their own file name (Sources.tsx); every file for an empty
+ *  search. */
+export function matching<T extends { name: string; fileName?: string }>(files: T[], q: string): T[] {
   const terms = searchTerms(q);
-  return terms.length ? files.filter((f) => nameMatches(f.name, terms)) : files;
+  return terms.length ? files.filter((f) => nameMatches(f.name, terms) || (f.fileName != null && nameMatches(f.fileName, terms))) : files;
 }
 
 // ---- The picker step (slice 2p §6 W2, §7) ----
